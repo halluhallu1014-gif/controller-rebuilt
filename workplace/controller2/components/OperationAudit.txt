@@ -30,20 +30,22 @@ Public Sub AppendOperationAudit(ByVal actor As String, ByVal operation As String
                                ByVal result As String, ByVal message As String, ByVal entries As Collection)
     Dim path As String, book As Workbook, sheet As Worksheet, candidate As Workbook
     Dim headers As Variant, data() As Variant, item As Variant, count As Long, firstRow As Long, row As Long, col As Long
-    Dim oldEvents As Boolean, oldSecurity As Long, timestamp As Double, fileName As String, hasAutoSave As Boolean
+    Dim oldSecurity As Long, timestamp As Double, fileName As String, hasAutoSave As Boolean
     Dim checkedOut As Boolean
     lastLogError = vbNullString
     path = ReadAuditSetting("B3")
     If Len(path) = 0 Then Exit Sub
     If Len(actor) = 0 Then actor = "(unidentified)"
-    oldEvents = Application.EnableEvents: oldSecurity = Application.AutomationSecurity
+    oldSecurity = Application.AutomationSecurity
+    Dim view As New ExcelOperationView
     On Error GoTo Failed
+    view.Enter
     fileName = Mid$(path, InStrRev(Replace(path, "\", "/"), "/") + 1)
     If LCase$(Right$(fileName, 5)) <> ".xlsx" Then Err.Raise 5, , "Audit location must be an .xlsx workbook."
     For Each candidate In Application.Workbooks
         If StrComp(candidate.name, fileName, vbTextCompare) = 0 Then Err.Raise 5, , "Audit workbook already open."
     Next candidate
-    Application.EnableEvents = False: Application.AutomationSecurity = 3
+    Application.AutomationSecurity = 3
     If LCase$(Left$(path, 8)) = "https://" Then
         If Not Workbooks.CanCheckOut(path) Then Err.Raise 5, , "Cannot obtain exclusive SharePoint checkout for audit."
         Workbooks.CheckOut path
@@ -110,5 +112,7 @@ Cleanup:
         End If
     End If
     If Not book Is Nothing Then book.Close False
-    Application.EnableEvents = oldEvents: Application.AutomationSecurity = oldSecurity
+    Application.AutomationSecurity = oldSecurity
+    On Error GoTo 0
+    view.Leave
 End Sub

@@ -127,7 +127,9 @@ Public Function ControllerNewJournal(ByVal folder As String) As String
     Randomize
     stamp = Format$(Now, "yyyymmdd_hhnnss") & "_" & Format$(Int(Rnd() * 1000000), "000000")
     path = folder & "LedgerJournal_" & stamp & ".xlsx"
+    Dim view As New ExcelOperationView
     On Error GoTo Failed
+    view.Enter
     If separator = "\" Then
         If Len(Dir$(path)) > 0 Then Err.Raise 5, , "復旧ジャーナル名が重複しました。もう一度実行してください。"
     End If
@@ -135,12 +137,14 @@ Public Function ControllerNewJournal(ByVal folder As String) As String
     book.SaveAs fileName:=path, FileFormat:=xlOpenXMLWorkbook, AddToMru:=False
     book.Close False
     ControllerNewJournal = path
+    view.Leave
     Exit Function
 Failed:
     number = Err.number: message = Err.Description
     On Error Resume Next
     If Not book Is Nothing Then book.Close False
     On Error GoTo 0
+    view.Leave
     Err.Raise number, "ControllerNewJournal", message
 End Function
 

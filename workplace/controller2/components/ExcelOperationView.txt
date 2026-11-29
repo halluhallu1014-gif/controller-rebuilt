@@ -1,0 +1,34 @@
+Option Explicit
+
+' Each caller owns one scope. Nested scopes restore the state they inherited.
+Private previousWindow As Window
+Private previousScreen As Boolean
+Private previousEvents As Boolean
+Private isActive As Boolean
+
+Public Sub Enter()
+    If isActive Then Exit Sub
+    Set previousWindow = Application.ActiveWindow
+    previousScreen = Application.ScreenUpdating
+    previousEvents = Application.EnableEvents
+    isActive = True
+    Application.EnableEvents = False
+    Application.ScreenUpdating = False
+End Sub
+
+Public Sub Leave()
+    If Not isActive Then Exit Sub
+    isActive = False
+    ' Activate the captured window directly. If it was closed, restore the
+    ' application flags without selecting another window on the user's behalf.
+    On Error Resume Next
+    If Not previousWindow Is Nothing Then previousWindow.Activate
+    Application.ScreenUpdating = previousScreen
+    Application.EnableEvents = previousEvents
+    Set previousWindow = Nothing
+    On Error GoTo 0
+End Sub
+
+Private Sub Class_Terminate()
+    Leave
+End Sub

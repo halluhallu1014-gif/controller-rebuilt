@@ -56,7 +56,9 @@ Public Function CreateDailyBackup(ByVal archivePath As String, ByVal targets As 
     Dim day As Date, cutoff As Date, data As Variant, index As Long, name As String, nameDate As Date
     Dim oldAlerts As Boolean, number As Long, message As String, checkedOut As Boolean
     oldAlerts = Application.DisplayAlerts
+    Dim view As New ExcelOperationView
     On Error GoTo Failed
+    view.Enter
     If retentionDays < 1 Or retentionDays > 3650 Then Err.Raise 5, , "Invalid retention days."
     If targets Is Nothing Then Err.Raise 5, , "No backup targets."
     If targets.count = 0 Then Err.Raise 5, , "No backup targets."
@@ -67,6 +69,20 @@ Public Function CreateDailyBackup(ByVal archivePath As String, ByVal targets As 
         If StrComp(Replace(archivePath, "\", "/"), Replace(CStr(targets(fileId)), "\", "/"), vbTextCompare) = 0 Then _
             Err.Raise 5, , "Archive must be separate from all backup targets."
     Next fileId
+    Set archive = BackupBook(archivePath, True)
+    ValidateArchive archive
+    Set snapshot = SheetNamed(archive, SnapshotName(day))
+    If Not snapshot Is Nothing Then
+        If Not BackupHasExpiredSheets(archive, cutoff) Then
+            ValidateSnapshot snapshot
+            archive.Close False
+            Set archive = Nothing
+            Exit Function
+        End If
+    End If
+    Set snapshot = Nothing
+    archive.Close False
+    Set archive = Nothing
     checkedOut = BeginBackupCheckout(archivePath)
     Set archive = BackupBook(archivePath, False)
     ValidateArchive archive
@@ -105,6 +121,7 @@ Public Function CreateDailyBackup(ByVal archivePath As String, ByVal targets As 
     If Not archive.saved Then Err.Raise 5, , "Backup save did not complete."
     FinishBackupWrite archive, checkedOut
     Application.DisplayAlerts = oldAlerts
+    view.Leave
     Exit Function
 Failed:
     number = Err.number: message = Err.Description
@@ -112,7 +129,23 @@ Failed:
     CancelBackupWrite archive, archivePath, checkedOut
     Application.DisplayAlerts = oldAlerts
     On Error GoTo 0
+    view.Leave
     Err.Raise number, "CreateDailyBackup", message
+End Function
+
+Private Function BackupHasExpiredSheets(ByVal archive As Workbook, ByVal cutoff As Date) As Boolean
+    Dim sheet As Worksheet, name As String
+    For Each sheet In archive.Worksheets
+        name = sheet.Name
+        If name Like "B########" Then
+            If name < SnapshotName(cutoff) Then
+                If CStr(sheet.Range("A1").Value2) = SNAPSHOT_SCHEMA Then
+                    BackupHasExpiredSheets = True
+                    Exit Function
+                End If
+            End If
+        End If
+    Next sheet
 End Function
 
 Private Function BeginBackupCheckout(ByVal path As String) As Boolean
@@ -293,26 +326,32 @@ End Sub
 
 Public Sub RestoreBackupData(ByVal archivePath As String, ByVal day As Date, ByVal fileId As String, ByVal targetPath As String)
     Dim archive As Workbook, snapshot As Worksheet, data As Variant, number As Long, message As String
+    Dim view As New ExcelOperationView
     On Error GoTo Failed
+    view.Enter
     Set archive = BackupBook(archivePath, True)
     Set snapshot = archive.Worksheets(SnapshotName(day))
     ValidateSnapshot snapshot
     data = snapshot.range("A3:G" & (CLng(snapshot.range("C1").Value2) + 2)).Value2
     archive.Close False: Set archive = Nothing
     RestoreBackupRows data, fileId, targetPath
+    view.Leave
     Exit Sub
 Failed:
     number = Err.number: message = Err.Description
     On Error Resume Next
     If Not archive Is Nothing Then archive.Close False
     On Error GoTo 0
+    view.Leave
     Err.Raise number, "RestoreBackupData", message
 End Sub
 
 Public Sub RestoreBackupCsv(ByVal csvPath As String, ByVal fileId As String, ByVal targetPath As String)
     Dim csv As Workbook, existing As Workbook, fileName As String, sheet As Worksheet
     Dim content As Variant, data As Variant, lastRow As Long, number As Long, message As String
+    Dim view As New ExcelOperationView
     On Error GoTo Failed
+    view.Enter
     fileName = Mid$(csvPath, InStrRev(Replace(csvPath, "\", "/"), "/") + 1)
     If LCase$(Right$(fileName, 4)) <> ".csv" Then Err.Raise 5, , "Expected a .csv backup."
     For Each existing In Workbooks
@@ -333,12 +372,14 @@ Public Sub RestoreBackupCsv(ByVal csvPath As String, ByVal fileId As String, ByV
     data = sheet.range("A3:G" & lastRow).Value2
     csv.Close False: Set csv = Nothing
     RestoreBackupRows data, fileId, targetPath
+    view.Leave
     Exit Sub
 Failed:
     number = Err.number: message = Err.Description
     On Error Resume Next
     If Not csv Is Nothing Then csv.Close False
     On Error GoTo 0
+    view.Leave
     Err.Raise number, "RestoreBackupCsv", message
 End Sub
 
@@ -421,7 +462,9 @@ End Sub
 
 Public Sub ExportBackupCsv(ByVal archivePath As String, ByVal day As Date, ByVal csvPath As String)
     Dim archive As Workbook, snapshot As Worksheet, csv As Workbook, number As Long, message As String
+    Dim view As New ExcelOperationView
     On Error GoTo Failed
+    view.Enter
     Set archive = BackupBook(archivePath, True)
     Set snapshot = archive.Worksheets(SnapshotName(day))
     ValidateSnapshot snapshot
@@ -429,6 +472,7 @@ Public Sub ExportBackupCsv(ByVal archivePath As String, ByVal day As Date, ByVal
     Set csv = ActiveWorkbook
     csv.SaveAs csvPath, xlCSVUTF8, Local:=False
     csv.Close False: archive.Close False
+    view.Leave
     Exit Sub
 Failed:
     number = Err.number: message = Err.Description
@@ -436,5 +480,6 @@ Failed:
     If Not csv Is Nothing Then csv.Close False
     If Not archive Is Nothing Then archive.Close False
     On Error GoTo 0
+    view.Leave
     Err.Raise number, "ExportBackupCsv", message
 End Sub

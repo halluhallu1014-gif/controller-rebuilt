@@ -27,7 +27,9 @@ Public Function ReadLedgerRecord(ByVal fileId As String, ByVal identity As Objec
     Dim settings As Object, fields As Object, definition As Object
     Dim book As Workbook, sheet As Worksheet, rowNumber As Long
     Dim errorNumber As Long, errorMessage As String
+    Dim view As New ExcelOperationView
     On Error GoTo Failed
+    view.Enter
     Set fields = LoadLedgerFields()
     Set settings = LoadLedgerAddresses()
     Set definition = settings(fileId)
@@ -38,12 +40,14 @@ Public Function ReadLedgerRecord(ByVal fileId As String, ByVal identity As Objec
     If rowNumber = 0 Then RaiseEngine "Record not found: " & fileId
     Set ReadLedgerRecord = ReadRecord(sheet, rowNumber, fields)
     book.Close SaveChanges:=False
+    view.Leave
     Exit Function
 Failed:
     errorNumber = Err.number: errorMessage = Err.Description
     On Error Resume Next
     If Not book Is Nothing Then book.Close SaveChanges:=False
     On Error GoTo 0
+    view.Leave
     Err.Raise errorNumber, "ReadLedgerRecord", errorMessage
 End Function
 
@@ -63,7 +67,7 @@ Private Sub RunTransfer(ByVal instructions As Collection, ByVal journalAddress A
     Dim fields As Object, Addresses As Object, plans As Collection, groups As Object
     Dim books As Object, book As Workbook, definition As Object, group As Collection
     Dim fileId As Variant, journal As Workbook, journalSheet As Worksheet
-    Dim oldEvents As Boolean, oldScreen As Boolean, oldSecurity As Long
+    Dim oldSecurity As Long
     Dim errorNumber As Long, errorMessage As String, currentFile As String
     Dim hasJournal As Boolean, hasStarted As Boolean, originalPlans As Collection
     Dim auditActor As String, auditOperation As String, auditEntries As Collection, summary As Collection
@@ -79,12 +83,10 @@ Private Sub RunTransfer(ByVal instructions As Collection, ByVal journalAddress A
         RaiseEngine errorMessage
     End If
     isRunning = True
-    oldEvents = Application.EnableEvents
-    oldScreen = Application.ScreenUpdating
     oldSecurity = Application.AutomationSecurity
+    Dim view As New ExcelOperationView
     On Error GoTo Failed
-    Application.EnableEvents = False
-    Application.ScreenUpdating = False
+    view.Enter
     Application.AutomationSecurity = 3
     Set fields = LoadLedgerFields()
     Set Addresses = LoadLedgerAddresses()
@@ -164,16 +166,16 @@ Cleanup:
     End If
     If Not journal Is Nothing Then journal.Close SaveChanges:=False
     Application.AutomationSecurity = oldSecurity
-    Application.ScreenUpdating = oldScreen
-    Application.EnableEvents = oldEvents
     isRunning = False
     On Error GoTo 0
     If errorNumber <> 0 Then
         If hasStarted Or hasJournal Then errorMessage = errorMessage & " | Inspect journal and resume: " & journalAddress
         AppendOperationAudit auditActor, auditOperation, journalAddress, "ERROR", errorMessage, summary
+        view.Leave
         Err.Raise errorNumber, "LedgerTransfer", errorMessage
     End If
     AppendOperationAudit auditActor, auditOperation, journalAddress, "COMPLETE", vbNullString, summary
+    view.Leave
 End Sub
 
 Public Function LoadLedgerFields() As Object
@@ -875,19 +877,23 @@ End Sub
 Public Function ReadLedgerRecords(ByVal fileId As String, Optional ByVal Addresses As Object, _
                                   Optional ByVal fields As Object) As Collection
     Dim definition As Object, book As Workbook, errorNumber As Long, errorMessage As String
+    Dim view As New ExcelOperationView
     On Error GoTo Failed
+    view.Enter
     If Addresses Is Nothing Then Set Addresses = LoadLedgerAddresses()
     If fields Is Nothing Then Set fields = LoadLedgerFields()
     Set definition = Addresses(fileId)
     Set book = OpenLedger(definition, True)
     Set ReadLedgerRecords = ReadOpenLedgerRecords(book, definition, fields, fileId)
     book.Close SaveChanges:=False
+    view.Leave
     Exit Function
 Failed:
     errorNumber = Err.number: errorMessage = Err.Description
     On Error Resume Next
     If Not book Is Nothing Then book.Close SaveChanges:=False
     On Error GoTo 0
+    view.Leave
     Err.Raise errorNumber, "ReadLedgerRecords", errorMessage
 End Function
 
@@ -934,7 +940,9 @@ Public Function ReadWeeklySourceRecords(ByVal address As String) As Collection
     Dim Records As New Collection, record As Object, Field As Object
     Dim fieldId As Variant, headerName As String, value As Variant, key As String, hasData As Boolean, isRequired As Boolean
     Dim errorNumber As Long, errorMessage As String
+    Dim view As New ExcelOperationView
     On Error GoTo Failed
+    view.Enter
     Set fields = LoadLedgerFields()
     Set settings = ThisWorkbook.Worksheets("Address")
     For rowNumber = 2 To settings.Cells(settings.rows.count, 5).End(xlUp).row
@@ -1007,12 +1015,14 @@ Public Function ReadWeeklySourceRecords(ByVal address As String) As Collection
     Next rowNumber
     book.Close SaveChanges:=False
     Set ReadWeeklySourceRecords = Records
+    view.Leave
     Exit Function
 Failed:
     errorNumber = Err.number: errorMessage = Err.Description
     On Error Resume Next
     If Not book Is Nothing Then book.Close SaveChanges:=False
     On Error GoTo 0
+    view.Leave
     Err.Raise errorNumber, "ReadWeeklySourceRecords", errorMessage
 End Function
 
