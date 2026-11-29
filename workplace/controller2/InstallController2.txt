@@ -24,6 +24,7 @@ Public Function InstallController2Core() As String
     If ThisWorkbook.FileFormat <> xlOpenXMLWorkbookMacroEnabled Or Len(ThisWorkbook.Path) = 0 Then _
         Err.Raise 5, , "保存済みの .xlsm の作業コピーを使用してください。"
     If ThisWorkbook.ReadOnly Then Err.Raise 5, , "編集可能な作業コピーを使用してください。"
+    If ThisWorkbook.AutoSaveOn Then Err.Raise 5, , "自動保存を無効にした作業コピーを使用してください。"
     If UserForms.Count > 0 Then Err.Raise 5, , "Excelで開いている操作画面とカレンダーを閉じてください。"
     If ThisWorkbook.Sheets.Count <> 3 Then Err.Raise 5, , "設定シート3枚の作業コピーを使用してください。"
     For index = 1 To 3
@@ -34,84 +35,90 @@ Public Function InstallController2Core() As String
     Set component = FindComponent(project, "Controller2Setup")
     If component Is Nothing Then Err.Raise 5, , "貼付先の標準モジュール名を Controller2Setup にしてください。"
     If component.Type <> 1 Then Err.Raise 5, , "貼付先は Controller2Setup 標準モジュールです。"
-    Set searchForm = FindComponent(project, "LedgerControllerForm")
-    Set calendarForm = FindComponent(project, "frmCalendar")
+    Set searchForm = FindForm(project, "LedgerControllerForm", "pages")
+    Set calendarForm = FindForm(project, "frmCalendar", "lblMonth")
     ValidateFormType searchForm
     ValidateFormType calendarForm
+    If Not searchForm Is Nothing Then
+        If searchForm Is calendarForm Then Err.Raise 5, , "検索画面とカレンダーを識別できません。"
+    End If
 
     Application.EnableEvents = False
     Application.ScreenUpdating = False
     phase = "検索フォームの準備"
     formCreated = (searchForm Is Nothing)
-    If formCreated Then Set searchForm = AddComponent(project, 3, "LedgerControllerForm")
+    If formCreated Then Set searchForm = project.VBComponents.Add(3)
     DesignLedgerControllerForm searchForm, formCreated
     phase = "カレンダーフォームの準備"
     formCreated = (calendarForm Is Nothing)
-    If formCreated Then Set calendarForm = AddComponent(project, 3, "frmCalendar")
+    If formCreated Then Set calendarForm = project.VBComponents.Add(3)
     DesignfrmCalendar calendarForm, formCreated
 
     phase = "標準モジュールとクラスの準備"
     phase = "LedgerTransfer"
     Set component = EnsureComponent(project, 1, "LedgerTransfer")
-    WriteCode component, SourceLedgerTransfer()
+    WriteCode component, BindFormNames(SourceLedgerTransfer(), searchForm.Name, calendarForm.Name)
     phase = "LedgerTransferFlows"
     Set component = EnsureComponent(project, 1, "LedgerTransferFlows")
-    WriteCode component, SourceLedgerTransferFlows()
+    WriteCode component, BindFormNames(SourceLedgerTransferFlows(), searchForm.Name, calendarForm.Name)
     phase = "OperationAudit"
     Set component = EnsureComponent(project, 1, "OperationAudit")
-    WriteCode component, SourceOperationAudit()
+    WriteCode component, BindFormNames(SourceOperationAudit(), searchForm.Name, calendarForm.Name)
     phase = "DailyBackup"
     Set component = EnsureComponent(project, 1, "DailyBackup")
-    WriteCode component, SourceDailyBackup()
+    WriteCode component, BindFormNames(SourceDailyBackup(), searchForm.Name, calendarForm.Name)
     phase = "ControllerData"
     Set component = EnsureComponent(project, 1, "ControllerData")
-    WriteCode component, SourceControllerData()
+    WriteCode component, BindFormNames(SourceControllerData(), searchForm.Name, calendarForm.Name)
     phase = "ControllerActions"
     Set component = EnsureComponent(project, 1, "ControllerActions")
-    WriteCode component, SourceControllerActions()
+    WriteCode component, BindFormNames(SourceControllerActions(), searchForm.Name, calendarForm.Name)
     phase = "modCalendar"
     Set component = EnsureComponent(project, 1, "modCalendar")
-    WriteCode component, SourcemodCalendar()
+    WriteCode component, BindFormNames(SourcemodCalendar(), searchForm.Name, calendarForm.Name)
     phase = "modUITheme"
     Set component = EnsureComponent(project, 1, "modUITheme")
-    WriteCode component, SourcemodUITheme()
+    WriteCode component, BindFormNames(SourcemodUITheme(), searchForm.Name, calendarForm.Name)
     phase = "CollectionPaging"
     Set component = EnsureComponent(project, 1, "CollectionPaging")
-    WriteCode component, SourceCollectionPaging()
+    WriteCode component, BindFormNames(SourceCollectionPaging(), searchForm.Name, calendarForm.Name)
     phase = "ExtendedListBox"
     Set component = EnsureComponent(project, 2, "ExtendedListBox")
-    WriteCode component, SourceExtendedListBox()
+    WriteCode component, BindFormNames(SourceExtendedListBox(), searchForm.Name, calendarForm.Name)
     phase = "ExtendedListBoxLabel"
     Set component = EnsureComponent(project, 2, "ExtendedListBoxLabel")
-    WriteCode component, SourceExtendedListBoxLabel()
+    WriteCode component, BindFormNames(SourceExtendedListBoxLabel(), searchForm.Name, calendarForm.Name)
     phase = "CCalendarDayButton"
     Set component = EnsureComponent(project, 2, "CCalendarDayButton")
-    WriteCode component, SourceCCalendarDayButton()
+    WriteCode component, BindFormNames(SourceCCalendarDayButton(), searchForm.Name, calendarForm.Name)
     phase = "ControllerDateButton"
     Set component = EnsureComponent(project, 2, "ControllerDateButton")
-    WriteCode component, SourceControllerDateButton()
+    WriteCode component, BindFormNames(SourceControllerDateButton(), searchForm.Name, calendarForm.Name)
     phase = "LedgerReadBatch"
     Set component = EnsureComponent(project, 2, "LedgerReadBatch")
-    WriteCode component, SourceLedgerReadBatch()
+    WriteCode component, BindFormNames(SourceLedgerReadBatch(), searchForm.Name, calendarForm.Name)
     phase = "ExcelOperationView"
     Set component = EnsureComponent(project, 2, "ExcelOperationView")
-    WriteCode component, SourceExcelOperationView()
+    WriteCode component, BindFormNames(SourceExcelOperationView(), searchForm.Name, calendarForm.Name)
 
     phase = "旧コンポーネントの整理"
     For index = project.VBComponents.Count To 1 Step -1
         Set component = project.VBComponents(index)
         If component.Type <> 100 Then
-            If Not KeepComponent(component.Name) Then project.VBComponents.Remove component
+            If StrComp(component.Name, searchForm.Name, vbTextCompare) <> 0 And _
+               StrComp(component.Name, calendarForm.Name, vbTextCompare) <> 0 Then
+                If Not KeepComponent(component.Name) Then project.VBComponents.Remove component
+            End If
         End If
     Next index
 
     phase = "フォームとブックイベントの更新"
-    WriteCode searchForm, SourceLedgerControllerForm()
-    WriteCode calendarForm, SourcefrmCalendar()
-    WriteCode project.VBComponents(ThisWorkbook.CodeName), SourceThisWorkbook()
-    WriteCode project.VBComponents(ThisWorkbook.Worksheets("Address").CodeName), SourceSheet1()
-    WriteCode project.VBComponents(ThisWorkbook.Worksheets("Fields").CodeName), SourceSheet2()
-    WriteCode project.VBComponents(ThisWorkbook.Worksheets("Operations").CodeName), SourceSheet3()
+    WriteCode searchForm, BindFormNames(SourceLedgerControllerForm(), searchForm.Name, calendarForm.Name)
+    WriteCode calendarForm, BindFormNames(SourcefrmCalendar(), searchForm.Name, calendarForm.Name)
+    WriteCode project.VBComponents(ThisWorkbook.CodeName), BindFormNames(SourceThisWorkbook(), searchForm.Name, calendarForm.Name)
+    WriteCode project.VBComponents(ThisWorkbook.Worksheets("Address").CodeName), BindFormNames(SourceSheet1(), searchForm.Name, calendarForm.Name)
+    WriteCode project.VBComponents(ThisWorkbook.Worksheets("Fields").CodeName), BindFormNames(SourceSheet2(), searchForm.Name, calendarForm.Name)
+    WriteCode project.VBComponents(ThisWorkbook.Worksheets("Operations").CodeName), BindFormNames(SourceSheet3(), searchForm.Name, calendarForm.Name)
     Application.ScreenUpdating = screen
     Application.EnableEvents = events
     InstallController2Core = "OK"
@@ -132,6 +139,33 @@ Private Function FindComponent(ByVal project As Object, ByVal name As String) As
             Exit Function
         End If
     Next item
+End Function
+
+Private Function BindFormNames(ByVal source As String, ByVal searchName As String, ByVal calendarName As String) As String
+    ' Substitute through distinct markers so one actual name cannot affect the other replacement.
+    source = Replace(source, "LedgerControllerForm", "{ControllerSearchForm}", 1, -1, vbTextCompare)
+    source = Replace(source, "frmCalendar", "{ControllerCalendarForm}", 1, -1, vbTextCompare)
+    source = Replace(source, "{ControllerSearchForm}", searchName)
+    BindFormNames = Replace(source, "{ControllerCalendarForm}", calendarName)
+End Function
+
+Private Function FindForm(ByVal project As Object, ByVal preferredName As String, ByVal marker As String) As Object
+    Dim component As Object, candidate As Object, control As Object
+    Set candidate = FindComponent(project, preferredName)
+    If Not candidate Is Nothing Then
+        Set FindForm = candidate
+        Exit Function
+    End If
+    For Each component In project.VBComponents
+        If component.Type = 3 Then
+            Set control = FindControl(component.Designer, marker)
+            If Not control Is Nothing Then
+                If Not candidate Is Nothing Then Err.Raise 5, , "フォームを一意に特定できません: " & preferredName
+                Set candidate = component
+            End If
+        End If
+    Next component
+    Set FindForm = candidate
 End Function
 
 Private Function FindControl(ByVal parent As Object, ByVal name As String) As Object
