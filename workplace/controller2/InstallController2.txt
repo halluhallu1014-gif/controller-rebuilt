@@ -1,5 +1,3 @@
-Option Explicit
-
 ' Paste the entire Raw source into one standard module in an empty .xlsm.
 ' The built workbook is separate, with only the production VBA components.
 Public Sub InstallController2()
