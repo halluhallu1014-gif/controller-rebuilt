@@ -27,7 +27,7 @@ Public Function BuildController02(ByVal outputPath As String) As String
     phase = "保存先"
     If LCase$(Right$(outputPath, 5)) <> ".xlsm" Then Err.Raise 5, , ".xlsm のファイル名を指定してください。"
     If StrComp(outputPath, ThisWorkbook.FullName, vbTextCompare) = 0 Then Err.Raise 5, , "貼付け用ブックとは別の名前を指定してください。"
-    If Len(Dir$(outputPath, vbNormal Or vbReadOnly Or vbHidden Or vbSystem)) <> 0 Then Err.Raise 5, , "同名のファイルがあります。未使用のファイル名を指定してください。"
+    If CreateObject("Scripting.FileSystemObject").FileExists(outputPath) Or CreateObject("Scripting.FileSystemObject").FolderExists(outputPath) Then Err.Raise 5, , "同名のファイルがあります。未使用のファイル名を指定してください。"
     Application.EnableEvents = False
     Application.ScreenUpdating = False
     phase = "新規ブックと設定シート"
@@ -62,7 +62,7 @@ Public Function BuildController02(ByVal outputPath As String) As String
     Set project = Nothing
     first.Activate
     phase = "新規ブックの保存"
-    If Len(Dir$(outputPath, vbNormal Or vbReadOnly Or vbHidden Or vbSystem)) <> 0 Then Err.Raise 5, , "同名のファイルが既にあります。"
+    If CreateObject("Scripting.FileSystemObject").FileExists(outputPath) Or CreateObject("Scripting.FileSystemObject").FolderExists(outputPath) Then Err.Raise 5, , "同名のファイルが既にあります。"
     target.SaveAs Filename:=outputPath, FileFormat:=xlOpenXMLWorkbookMacroEnabled, AddToMru:=False
     target.Close False
     Set target = Nothing
@@ -5196,7 +5196,7 @@ Private Sub Source_DataEngine69(ByRef text As String)
     text = text & vbCrLf
     text = text & "        localIndex = folder & ""LedgerRecovery.xlsx"""
     text = text & vbCrLf
-    text = text & "        If Len(Dir$(localIndex)) > 0 Then RecoveryIndexAddress = localIndex"
+    text = text & "        If CreateObject(""Scripting.FileSystemObject"").FileExists(localIndex) Then RecoveryIndexAddress = localIndex"
     text = text & vbCrLf
     text = text & "    End If"
     text = text & vbCrLf
@@ -6955,7 +6955,7 @@ Private Sub Source_Controller19(ByRef text As String)
     text = text & vbCrLf
     text = text & "    If separator = ""\"" Then"
     text = text & vbCrLf
-    text = text & "        If Len(Dir$(path)) > 0 Then Err.Raise 5, , ""復旧ジャーナル名が重複しました。もう一度実行してください。"""
+    text = text & "        If CreateObject(""Scripting.FileSystemObject"").FileExists(path) Then Err.Raise 5, , ""復旧ジャーナル名が重複しました。もう一度実行してください。"""
     text = text & vbCrLf
     text = text & "    End If"
     text = text & vbCrLf
@@ -8437,7 +8437,7 @@ Private Sub Source_Controller39(ByRef text As String)
     text = text & vbCrLf
     text = text & "Public Function ControllerPendingJournals(ByVal recentPath As String, ByVal scanFolder As Boolean) As Collection"
     text = text & vbCrLf
-    text = text & "    Dim candidates As Object, pending As New Collection, folder As String, name As String, path As Variant"
+    text = text & "    Dim candidates As Object, pending As New Collection, folder As String, path As Variant"
     text = text & vbCrLf
     text = text & "    Dim indexPath As String, registeredPath As String"
     text = text & vbCrLf
@@ -8471,15 +8471,7 @@ Private Sub Source_Controller40(ByRef text As String)
     text = text & vbCrLf
     text = text & "            If Right$(folder, 1) <> ""\"" Then folder = folder & ""\"""
     text = text & vbCrLf
-    text = text & "            name = FirstLocalJournalName(folder)"
-    text = text & vbCrLf
-    text = text & "            Do While Len(name) > 0"
-    text = text & vbCrLf
-    text = text & "                candidates(folder & name) = True"
-    text = text & vbCrLf
-    text = text & "                name = Dir$()"
-    text = text & vbCrLf
-    text = text & "            Loop"
+    text = text & "            AddLocalJournalCandidates folder, candidates"
     text = text & vbCrLf
     text = text & "        End If"
     text = text & vbCrLf
@@ -8496,19 +8488,23 @@ Private Sub Source_Controller40(ByRef text As String)
     text = text & "End Function"
     text = text & vbCrLf
     text = text & vbCrLf
-    text = text & "Private Function FirstLocalJournalName(ByVal folder As String) As String"
+    text = text & "Private Sub AddLocalJournalCandidates(ByVal folder As String, ByVal candidates As Object)"
     text = text & vbCrLf
-    text = text & "    On Error GoTo Unavailable"
+    text = text & "    Dim fileSystem As Object, item As Object"
     text = text & vbCrLf
-    text = text & "    FirstLocalJournalName = Dir$(folder & ""LedgerJournal_*.xlsx"")"
+    text = text & "    Set fileSystem = CreateObject(""Scripting.FileSystemObject"")"
     text = text & vbCrLf
-    text = text & "    Exit Function"
+    text = text & "    For Each item In fileSystem.GetFolder(folder).Files"
     text = text & vbCrLf
-    text = text & "Unavailable:"
+    text = text & "        If LCase$(item.Name) Like ""ledgerjournal_*.xlsx"" Then"
     text = text & vbCrLf
-    text = text & "    Debug.Print ""復旧先を列挙できません: "" & Err.description"
+    text = text & "            candidates(item.Path) = True"
     text = text & vbCrLf
-    text = text & "End Function"
+    text = text & "        End If"
+    text = text & vbCrLf
+    text = text & "    Next item"
+    text = text & vbCrLf
+    text = text & "End Sub"
     text = text & vbCrLf
     text = text & vbCrLf
     text = text & "Private Function IsPendingControllerJournal(ByVal path As String) As Boolean"
