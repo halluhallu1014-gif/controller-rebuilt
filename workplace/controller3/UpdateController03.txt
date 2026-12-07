@@ -300,10 +300,10 @@ Private Sub SourceDataEngine002(ByRef text As String)
     text = text & "    Set auditEntries = AuditChanges(plans, fields, addresses)" & vbCrLf
     text = text & "    AppendOperationAudit auditActor, auditOperation, journalAddress, ""START"", vbNullString, auditEntries" & vbCrLf
     text = text & "    Set groups = GroupPlans(plans)" & vbCrLf
-    text = text & "    Set prepared = NewLedgerRecord()" & vbCrLf
 End Sub
 
 Private Sub SourceDataEngine003(ByRef text As String)
+    text = text & "    Set prepared = NewLedgerRecord()" & vbCrLf
     text = text & "    ' Open and validate all destinations before the first write." & vbCrLf
     text = text & "    For Each fileId In groups.keys" & vbCrLf
     text = text & "        Set definition = addresses(fileId)" & vbCrLf
@@ -348,13 +348,13 @@ Private Sub SourceDataEngine003(ByRef text As String)
     text = text & "        books.Remove fileId" & vbCrLf
     text = text & "        Set book = OpenLedger(definition, True)" & vbCrLf
     text = text & "        books.Add CStr(fileId), book" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine004(ByRef text As String)
     text = text & "        VerifyGroup book, definition, fields, group, expected" & vbCrLf
     text = text & "        book.Close SaveChanges:=False" & vbCrLf
     text = text & "        books.Remove fileId" & vbCrLf
     text = text & "        SetJournalStatus journal, ""PENDING"", ""Verified: "" & currentFile" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine004(ByRef text As String)
     text = text & "    Next fileId" & vbCrLf
     text = text & "    SetJournalStatus journal, ""COMPLETE"", ""All destinations reopened and verified.""" & vbCrLf
     text = text & "    If Len(recoveryIndex) > 0 Then" & vbCrLf
@@ -396,13 +396,13 @@ Private Sub SourceDataEngine004(ByRef text As String)
     text = text & "    Dim sheet As Worksheet, fields As Object, columns As Object, ranks As Object, definition As Object" & vbCrLf
     text = text & "    Dim rowNumber As Long, lastRow As Long, fieldId As String, columnName As String, columnNumber As Long, rank As Long" & vbCrLf
     text = text & "    Set sheet = ThisWorkbook.Worksheets(""Fields"")" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine005(ByRef text As String)
     text = text & "    Set fields = NewLedgerRecord(): Set columns = NewLedgerRecord(): Set ranks = NewLedgerRecord()" & vbCrLf
     text = text & "    lastRow = LastContentRow(sheet, 5)" & vbCrLf
     text = text & "    Dim settingsData As Variant" & vbCrLf
     text = text & "    settingsData = sheet.range(""A1:M"" & Application.Max(lastRow, 1)).Value2" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine005(ByRef text As String)
     text = text & "    For rowNumber = 2 To lastRow" & vbCrLf
     text = text & "        fieldId = Trim$(CStr(settingsData(rowNumber, 5)))" & vbCrLf
     text = text & "        If Len(fieldId) = 0 Then RaiseEngine ""Missing field ID at Fields row "" & rowNumber" & vbCrLf
@@ -444,13 +444,13 @@ Private Sub SourceDataEngine005(ByRef text As String)
     text = text & "Public Function LoadLedgerAddresses() As Object" & vbCrLf
     text = text & "    Dim sheet As Worksheet, result As Object, definition As Object, paths As Object" & vbCrLf
     text = text & "    Dim rowNumber As Long, lastRow As Long, fileId As String, role As String, folder As String, fileName As String, address As String" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine006(ByRef text As String)
     text = text & "    Set sheet = ThisWorkbook.Worksheets(""Address"")" & vbCrLf
     text = text & "    Set result = NewLedgerRecord(): Set paths = NewLedgerRecord()" & vbCrLf
     text = text & "    lastRow = LastContentRow(sheet, 5)" & vbCrLf
     text = text & "    Dim settingsData As Variant" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine006(ByRef text As String)
     text = text & "    settingsData = sheet.range(""A1:H"" & Application.Max(lastRow, 1)).Value2" & vbCrLf
     text = text & "    For rowNumber = 2 To lastRow" & vbCrLf
     text = text & "        role = Trim$(CStr(settingsData(rowNumber, 5)))" & vbCrLf
@@ -492,13 +492,13 @@ Private Sub SourceDataEngine006(ByRef text As String)
     text = text & "    If InStr(fileName, ""/"") > 0 Or InStr(fileName, ""\"") > 0 Or InStrRev(fileName, ""."") = 0 Then RaiseEngine ""Use an exact file name including extension: "" & fileName" & vbCrLf
     text = text & "    separator = ""\""" & vbCrLf
     text = text & "    If LCase$(left$(folder, 8)) = ""https://"" Then separator = ""/""" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine007(ByRef text As String)
     text = text & "    If Right$(folder, 1) <> separator Then folder = folder & separator" & vbCrLf
     text = text & "    JoinLedgerAddress = folder & fileName" & vbCrLf
     text = text & "End Function" & vbCrLf
     text = text & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine007(ByRef text As String)
     text = text & "Private Function OpenDedicatedBook(ByVal address As String, ByVal readOnly As Boolean) As Workbook" & vbCrLf
     text = text & "    Dim existing As Workbook, book As Workbook, fileName As String, position As Long" & vbCrLf
     text = text & "    Dim errorNumber As Long, errorMessage As String, oldSecurity As Long, oldEvents As Boolean" & vbCrLf
@@ -540,13 +540,13 @@ Private Sub SourceDataEngine007(ByRef text As String)
     text = text & "    On Error GoTo 0" & vbCrLf
     text = text & "    If errorNumber = 0 Then" & vbCrLf
     text = text & "        AutoSaveEnabled = CBool(value)" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine008(ByRef text As String)
     text = text & "    ElseIf errorNumber <> 438 Then" & vbCrLf
     text = text & "        RaiseEngine ""Cannot determine AutoSave state: "" & book.name" & vbCrLf
     text = text & "    End If" & vbCrLf
     text = text & "End Function" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine008(ByRef text As String)
     text = text & vbCrLf
     text = text & "Private Function OpenLedger(ByVal definition As Object, ByVal readOnly As Boolean) As Workbook" & vbCrLf
     text = text & "    Dim book As Workbook" & vbCrLf
@@ -588,13 +588,13 @@ Private Sub SourceDataEngine008(ByRef text As String)
     text = text & "    ' CountA includes filtered and hidden cells, including formulas that return empty text." & vbCrLf
     text = text & "    Do While first < last" & vbCrLf
     text = text & "        middle = first + (last - first + 1) \ 2" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine009(ByRef text As String)
     text = text & "        If Application.CountA(sheet.range(sheet.Cells(middle, column), sheet.Cells(last, column))) > 0 Then" & vbCrLf
     text = text & "            first = middle" & vbCrLf
     text = text & "        Else" & vbCrLf
     text = text & "            last = middle - 1" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine009(ByRef text As String)
     text = text & "        End If" & vbCrLf
     text = text & "    Loop" & vbCrLf
     text = text & "    LastContentRow = first" & vbCrLf
@@ -636,13 +636,13 @@ Private Sub SourceDataEngine009(ByRef text As String)
     text = text & "        column = CLng(fields(fieldId)(""Column""))" & vbCrLf
     text = text & "        If column > LedgerWidth Then LedgerWidth = column" & vbCrLf
     text = text & "    Next fieldId" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine010(ByRef text As String)
     text = text & "End Function" & vbCrLf
     text = text & vbCrLf
     text = text & "Private Function ReadLedgerArray(ByVal sheet As Worksheet, ByVal definition As Object, ByVal fields As Object, ByRef lastRow As Long) As Variant" & vbCrLf
     text = text & "    Dim firstRow As Long" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine010(ByRef text As String)
     text = text & "    firstRow = CLng(definition(""FirstRow""))" & vbCrLf
     text = text & "    lastRow = LastDataRow(sheet, definition, fields)" & vbCrLf
     text = text & "    If lastRow >= firstRow Then ReadLedgerArray = ReadValues(sheet.Cells(firstRow, 1).Resize(lastRow - firstRow + 1, LedgerWidth(fields)))" & vbCrLf
@@ -684,13 +684,13 @@ Private Sub SourceDataEngine010(ByRef text As String)
     text = text & "                If columnNumber > maxColumn Then maxColumn = columnNumber" & vbCrLf
     text = text & "            Next fieldId" & vbCrLf
     text = text & "            data = ReadValues(sheet.Cells(firstRow, 1).Resize(lastRow - firstRow + 1, maxColumn))" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine011(ByRef text As String)
     text = text & "        End If" & vbCrLf
     text = text & "    Else" & vbCrLf
     text = text & "        If IsArray(data) Then" & vbCrLf
     text = text & "            lastRow = firstRow + UBound(data, 1) - 1" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine011(ByRef text As String)
     text = text & "        Else" & vbCrLf
     text = text & "            lastRow = firstRow - 1" & vbCrLf
     text = text & "        End If" & vbCrLf
@@ -732,13 +732,13 @@ Private Sub SourceDataEngine011(ByRef text As String)
     text = text & "                Set field = fields(fieldId)" & vbCrLf
     text = text & "                If Not IsEmpty(data(offset, field(""Column""))) Then RaiseEngine ""Data row with no key: "" & sheet.parent.name & "" / "" & rowNumber" & vbCrLf
     text = text & "            Next fieldId" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine012(ByRef text As String)
     text = text & "        ElseIf blankCounts(offset) > 0 Then" & vbCrLf
     text = text & "            RaiseEngine ""Incomplete key: "" & sheet.parent.name & "" / "" & rowNumber" & vbCrLf
     text = text & "        Else" & vbCrLf
     text = text & "            key = keyParts(offset)" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine012(ByRef text As String)
     text = text & "            If index.Exists(key) Then" & vbCrLf
     text = text & "                index(key) = -1&" & vbCrLf
     text = text & "            Else" & vbCrLf
@@ -780,13 +780,13 @@ Private Sub SourceDataEngine012(ByRef text As String)
     text = text & "    Select Case left$(encoded, 1)" & vbCrLf
     text = text & "        Case ""E"": If encoded = ""E"" Then DecodeValue = Empty Else RaiseEngine ""Invalid empty journal value.""" & vbCrLf
     text = text & "        Case ""S"": DecodeValue = Mid$(encoded, 2)" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine013(ByRef text As String)
     text = text & "        Case ""B""" & vbCrLf
     text = text & "            If encoded <> ""B1"" And encoded <> ""B0"" Then RaiseEngine ""Invalid Boolean journal value.""" & vbCrLf
     text = text & "            DecodeValue = (encoded = ""B1"")" & vbCrLf
     text = text & "        Case ""N""" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine013(ByRef text As String)
     text = text & "            If Len(encoded) < 2 Then RaiseEngine ""Invalid numeric journal value.""" & vbCrLf
     text = text & "            DecodeValue = Val(Mid$(encoded, 2))" & vbCrLf
     text = text & "            If EncodeValue(DecodeValue) <> encoded Then RaiseEngine ""Invalid numeric journal value.""" & vbCrLf
@@ -828,13 +828,13 @@ Private Sub SourceDataEngine013(ByRef text As String)
     text = text & vbCrLf
     text = text & "Private Function BuildPlans(ByVal instructions As Collection, ByVal fields As Object, ByVal addresses As Object) As Collection" & vbCrLf
     text = text & "    Dim plans As New Collection, instruction As Object, plan As Object, beforeRecord As Object, afterRecord As Object, changes As Object" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine014(ByRef text As String)
     text = text & "    Dim definition As Object, field As Object, fieldId As Variant, fileId As String, isInsert As Boolean, seen As Object, identity As String" & vbCrLf
     text = text & "    If instructions Is Nothing Then RaiseEngine ""No instructions.""" & vbCrLf
     text = text & "    If instructions.count = 0 Then RaiseEngine ""No instructions.""" & vbCrLf
     text = text & "    Set seen = NewLedgerRecord()" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine014(ByRef text As String)
     text = text & "    For Each instruction In instructions" & vbCrLf
     text = text & "        fileId = CStr(instruction(""FileId""))" & vbCrLf
     text = text & "        If Not addresses.Exists(fileId) Then RaiseEngine ""Unknown destination: "" & fileId" & vbCrLf
@@ -876,13 +876,13 @@ Private Sub SourceDataEngine014(ByRef text As String)
     text = text & "        seen.Add identity, True" & vbCrLf
     text = text & "        Set plan = NewLedgerRecord()" & vbCrLf
     text = text & "        plan.Add ""FileId"", fileId" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine015(ByRef text As String)
     text = text & "        plan.Add ""Insert"", isInsert" & vbCrLf
     text = text & "        plan.Add ""Before"", beforeRecord" & vbCrLf
     text = text & "        plan.Add ""After"", afterRecord" & vbCrLf
     text = text & "        plans.Add plan" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine015(ByRef text As String)
     text = text & "    Next instruction" & vbCrLf
     text = text & "    Set BuildPlans = plans" & vbCrLf
     text = text & "End Function" & vbCrLf
@@ -924,7 +924,6 @@ Private Sub SourceDataEngine015(ByRef text As String)
     text = text & "    RecordState = 1" & vbCrLf
     text = text & "End Function" & vbCrLf
     text = text & vbCrLf
-
 End Sub
 
 Private Sub SourceDataEngine016(ByRef text As String)
@@ -933,7 +932,7 @@ Private Sub SourceDataEngine016(ByRef text As String)
     text = text & "    Dim data As Variant, output() As Variant, index As Object, plan As Object, afterRecord As Object, beforeRecord As Object" & vbCrLf
     text = text & "    Dim firstRow As Long, lastRow As Long, rowNumber As Long, NextRow As Long, width As Long, row As Long, column As Long" & vbCrLf
     text = text & "    Dim state As Long, states() As Long, positions() As Long, slot As Long, fieldId As Variant, totalRows As Long, oldRows As Long" & vbCrLf
-    text = text & "    Dim target As range, table As ListObject, appendData As Variant, used As range, usedLastColumn As Long" & vbCrLf
+    text = text & "    Dim target As range" & vbCrLf
     text = text & "    Dim formulaMask() As Boolean, mergeMask() As Boolean, skipWrite() As Boolean, formulas As Variant, shouldWrite As Boolean" & vbCrLf
     text = text & "    ValidateHeaders sheet, definition, fields" & vbCrLf
     text = text & "    firstRow = CLng(definition(""FirstRow""))" & vbCrLf
@@ -959,31 +958,7 @@ Private Sub SourceDataEngine016(ByRef text As String)
     text = text & "    formulas = ReadFormulaValues(target)" & vbCrLf
     text = text & "    MarkFormulaCells target, formulaMask" & vbCrLf
     text = text & "    MarkMergedCells target, target, mergeMask" & vbCrLf
-    text = text & "    For Each table In sheet.ListObjects" & vbCrLf
-    text = text & "        If Not table.ShowHeaders Then RaiseEngine ""Hidden table headers require explicit mapping.""" & vbCrLf
-    text = text & "        If Not Application.Intersect(target, table.HeaderRowRange) Is Nothing Then RaiseEngine ""Table header overlaps ledger data.""" & vbCrLf
-    text = text & "        If table.ShowTotals Then" & vbCrLf
-    text = text & "            If Not Application.Intersect(target, table.TotalsRowRange) Is Nothing Then RaiseEngine ""Table totals overlap ledger data.""" & vbCrLf
-    text = text & "        End If" & vbCrLf
-    text = text & "        If totalRows > oldRows Then" & vbCrLf
-    text = text & "            If Not Application.Intersect(sheet.Cells(lastRow + 1, 1).Resize(totalRows - oldRows, width), table.range) Is Nothing Then _" & vbCrLf
-    text = text & "                RaiseEngine ""Append overlaps an existing table.""" & vbCrLf
-    text = text & "        End If" & vbCrLf
-    text = text & "    Next table" & vbCrLf
-    text = text & "    If totalRows > oldRows Then" & vbCrLf
-    text = text & "        Set used = sheet.UsedRange" & vbCrLf
-    text = text & "        usedLastColumn = used.column + used.columns.count - 1" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine017(ByRef text As String)
-    text = text & "        If usedLastColumn < width Then usedLastColumn = width" & vbCrLf
-    text = text & "        appendData = ReadValues(sheet.Cells(lastRow + 1, 1).Resize(totalRows - oldRows, usedLastColumn))" & vbCrLf
-    text = text & "        For row = 1 To UBound(appendData, 1)" & vbCrLf
-    text = text & "            For column = 1 To UBound(appendData, 2)" & vbCrLf
-    text = text & "                If Not IsEmpty(appendData(row, column)) Then RaiseEngine ""Bulk write stopped: append row occupied.""" & vbCrLf
-    text = text & "            Next column" & vbCrLf
-    text = text & "        Next row" & vbCrLf
-    text = text & "    End If" & vbCrLf
+    text = text & "    ValidateBulkDestination target, oldRows" & vbCrLf
     text = text & "    ReDim output(1 To totalRows, 1 To width)" & vbCrLf
     text = text & "    ReDim skipWrite(1 To totalRows, 1 To width)" & vbCrLf
     text = text & "    For row = 1 To totalRows" & vbCrLf
@@ -997,6 +972,9 @@ Private Sub SourceDataEngine017(ByRef text As String)
     text = text & "        Next column" & vbCrLf
     text = text & "    Next row" & vbCrLf
     text = text & "    slot = 0" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine017(ByRef text As String)
     text = text & "    For Each plan In group" & vbCrLf
     text = text & "        slot = slot + 1" & vbCrLf
     text = text & "        If states(slot) <> 2 Then" & vbCrLf
@@ -1020,10 +998,41 @@ Private Sub SourceDataEngine017(ByRef text As String)
     text = text & "    PrepareGroup = Array(output, formulaMask, mergeMask, formulas, skipWrite)" & vbCrLf
     text = text & "End Function" & vbCrLf
     text = text & vbCrLf
-    text = text & "Private Sub VerifyFullArray(ByVal sheet As Worksheet, ByVal definition As Object, ByRef expected As Variant)" & vbCrLf
+    text = text & "Private Sub ValidateBulkDestination(ByVal target As Range, ByVal oldRows As Long)" & vbCrLf
+    text = text & "    Dim sheet As Worksheet, table As ListObject, used As Range, appendData As Variant" & vbCrLf
+    text = text & "    Dim totalRows As Long, width As Long, lastRow As Long, usedLastColumn As Long, row As Long, column As Long" & vbCrLf
+    text = text & "    Set sheet = target.Worksheet" & vbCrLf
+    text = text & "    totalRows = target.Rows.Count" & vbCrLf
+    text = text & "    width = target.Columns.Count" & vbCrLf
+    text = text & "    lastRow = target.Row + oldRows - 1" & vbCrLf
+    text = text & "    For Each table In sheet.ListObjects" & vbCrLf
+    text = text & "        If Not table.ShowHeaders Then RaiseEngine ""Hidden table headers require explicit mapping.""" & vbCrLf
+    text = text & "        If Not Application.Intersect(target, table.HeaderRowRange) Is Nothing Then RaiseEngine ""Table header overlaps ledger data.""" & vbCrLf
+    text = text & "        If table.ShowTotals Then" & vbCrLf
+    text = text & "            If Not Application.Intersect(target, table.TotalsRowRange) Is Nothing Then RaiseEngine ""Table totals overlap ledger data.""" & vbCrLf
+    text = text & "        End If" & vbCrLf
+    text = text & "        If totalRows > oldRows Then" & vbCrLf
+    text = text & "            If Not Application.Intersect(sheet.Cells(lastRow + 1, 1).Resize(totalRows - oldRows, width), table.range) Is Nothing Then _" & vbCrLf
+    text = text & "                RaiseEngine ""Append overlaps an existing table.""" & vbCrLf
+    text = text & "        End If" & vbCrLf
+    text = text & "    Next table" & vbCrLf
+    text = text & "    If totalRows > oldRows Then" & vbCrLf
+    text = text & "        Set used = sheet.UsedRange" & vbCrLf
+    text = text & "        usedLastColumn = used.column + used.columns.count - 1" & vbCrLf
+    text = text & "        If usedLastColumn < width Then usedLastColumn = width" & vbCrLf
 End Sub
 
 Private Sub SourceDataEngine018(ByRef text As String)
+    text = text & "        appendData = ReadValues(sheet.Cells(lastRow + 1, 1).Resize(totalRows - oldRows, usedLastColumn))" & vbCrLf
+    text = text & "        For row = 1 To UBound(appendData, 1)" & vbCrLf
+    text = text & "            For column = 1 To UBound(appendData, 2)" & vbCrLf
+    text = text & "                If Not IsEmpty(appendData(row, column)) Then RaiseEngine ""Bulk write stopped: append row occupied.""" & vbCrLf
+    text = text & "            Next column" & vbCrLf
+    text = text & "        Next row" & vbCrLf
+    text = text & "    End If" & vbCrLf
+    text = text & "End Sub" & vbCrLf
+    text = text & vbCrLf
+    text = text & "Private Sub VerifyFullArray(ByVal sheet As Worksheet, ByVal definition As Object, ByRef expected As Variant)" & vbCrLf
     text = text & "    Dim actual As Variant, values As Variant, formulas As Variant, savedFormulas As Variant, mask As Variant, row As Long, column As Long" & vbCrLf
     text = text & "    Dim area As range, actualMask() As Boolean, actualMerges() As Boolean, merges As Variant" & vbCrLf
     text = text & "    values = expected(0): mask = expected(1): merges = expected(2): savedFormulas = expected(3)" & vbCrLf
@@ -1059,6 +1068,9 @@ Private Sub SourceDataEngine018(ByRef text As String)
     text = text & "        For column = 1 To UBound(payload, 2)" & vbCrLf
     text = text & "            If Not skipWrite(row, column) Then" & vbCrLf
     text = text & "                If VarType(payload(row, column)) = vbString Then" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine019(ByRef text As String)
     text = text & "                    If Len(CStr(payload(row, column))) >= 32767 Then RaiseEngine ""Bulk write stopped: text exceeds safe capacity.""" & vbCrLf
     text = text & "                    payload(row, column) = ""'"" & CStr(payload(row, column))" & vbCrLf
     text = text & "                End If" & vbCrLf
@@ -1069,9 +1081,6 @@ Private Sub SourceDataEngine018(ByRef text As String)
     text = text & "    On Error GoTo Failed" & vbCrLf
     text = text & "    previousExpand = Application.AutoCorrect.AutoExpandListRange" & vbCrLf
     text = text & "    previousFill = Application.AutoCorrect.AutoFillFormulasInLists" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine019(ByRef text As String)
     text = text & "    hasSettings = True" & vbCrLf
     text = text & "    Application.AutoCorrect.AutoExpandListRange = False" & vbCrLf
     text = text & "    Application.AutoCorrect.AutoFillFormulasInLists = False" & vbCrLf
@@ -1107,6 +1116,9 @@ Private Sub SourceDataEngine019(ByRef text As String)
     text = text & vbCrLf
     text = text & "Private Function SettingsSignature(ByVal definition As Object, ByVal fields As Object) As String" & vbCrLf
     text = text & "    Dim fieldId As Variant, field As Object, propertyName As Variant" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine020(ByRef text As String)
     text = text & "    SettingsSignature = ""S""" & vbCrLf
     text = text & "    For Each propertyName In Array(""Address"", ""Sheet"", ""Role"", ""Office"", ""HeaderRow"", ""FirstRow"")" & vbCrLf
     text = text & "        SettingsSignature = SettingsSignature & LengthPrefix(EncodeValue(definition(propertyName)))" & vbCrLf
@@ -1117,9 +1129,6 @@ Private Sub SourceDataEngine019(ByRef text As String)
     text = text & "        For Each propertyName In Array(""Header"", ""Column"", ""Rank"", ""Branch"", ""Editable"", ""Sync"", ""SourceHeader"", ""Conversion"", ""Format"")" & vbCrLf
     text = text & "            SettingsSignature = SettingsSignature & LengthPrefix(EncodeValue(field(propertyName)))" & vbCrLf
     text = text & "        Next propertyName" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine020(ByRef text As String)
     text = text & "    Next fieldId" & vbCrLf
     text = text & "    If Len(SettingsSignature) > 32767 Then RaiseEngine ""Settings signature too long.""" & vbCrLf
     text = text & "End Function" & vbCrLf
@@ -1155,6 +1164,9 @@ Private Sub SourceDataEngine020(ByRef text As String)
     text = text & "            End If" & vbCrLf
     text = text & "        Next fieldId" & vbCrLf
     text = text & "    Next plan" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine021(ByRef text As String)
     text = text & "    sheet.range(""A2:G2"").Value2 = headers" & vbCrLf
     text = text & "    sheet.range(""A3"").Resize(totalRows, 7).Value2 = data" & vbCrLf
     text = text & "    sheet.range(""H1"").Value2 = plans.count" & vbCrLf
@@ -1165,9 +1177,6 @@ Private Sub SourceDataEngine020(ByRef text As String)
     text = text & vbCrLf
     text = text & "Private Function ReadJournal(ByVal sheet As Worksheet, ByVal fields As Object, ByVal addresses As Object) As Collection" & vbCrLf
     text = text & "    Dim plans As New Collection, plan As Object, beforeRecord As Object, afterRecord As Object, definition As Object" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine021(ByRef text As String)
     text = text & "    Dim rowNumber As Long, lastRow As Long, planNumber As Long, index As Long, fileId As String, fieldId As String, isInsert As Boolean" & vbCrLf
     text = text & "    Dim data As Variant" & vbCrLf
     text = text & "    If CStr(sheet.range(""A1"").Value2) <> JOURNAL_VERSION Then RaiseEngine ""Invalid journal version.""" & vbCrLf
@@ -1203,6 +1212,9 @@ Private Sub SourceDataEngine021(ByRef text As String)
     text = text & "        plan.Add ""After"", afterRecord" & vbCrLf
     text = text & "        plans.Add plan" & vbCrLf
     text = text & "    Loop" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine022(ByRef text As String)
     text = text & "    If plans.count <> CLng(sheet.range(""H1"").Value2) Then RaiseEngine ""Journal plan count mismatch.""" & vbCrLf
     text = text & "    Set ReadJournal = ValidateJournalPlans(plans, fields, addresses)" & vbCrLf
     text = text & "End Function" & vbCrLf
@@ -1213,9 +1225,6 @@ Private Sub SourceDataEngine021(ByRef text As String)
     text = text & "        .range(""C1"").Value2 = ""S"" & message" & vbCrLf
     text = text & "        .range(""D1"").Value2 = Now" & vbCrLf
     text = text & "    End With" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine022(ByRef text As String)
     text = text & "    journal.Save" & vbCrLf
     text = text & "End Sub" & vbCrLf
     text = text & vbCrLf
@@ -1251,6 +1260,9 @@ Private Sub SourceDataEngine022(ByRef text As String)
     text = text & "            ElseIf Not LedgerValuesEqual(beforeRecord(fieldId), afterRecord(fieldId)) Then" & vbCrLf
     text = text & "                changes.Add CStr(fieldId), afterRecord(fieldId)" & vbCrLf
     text = text & "            End If" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine023(ByRef text As String)
     text = text & "        Next fieldId" & vbCrLf
     text = text & "        instructions.Add NewLedgerInstruction(CStr(plan(""FileId"")), beforeRecord, changes)" & vbCrLf
     text = text & "    Next plan" & vbCrLf
@@ -1261,9 +1273,6 @@ Private Sub SourceDataEngine022(ByRef text As String)
     text = text & "End Function" & vbCrLf
     text = text & vbCrLf
     text = text & "Private Function EncodeKeyValue(ByVal value As Variant) As String" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine023(ByRef text As String)
     text = text & "    EncodeKeyValue = EncodeValue(value)" & vbCrLf
     text = text & "    If left$(EncodeKeyValue, 1) = ""N"" Then" & vbCrLf
     text = text & "        If Abs(CDbl(value)) >= 1E+15 Then RaiseEngine ""Key exceeds Excel numeric precision. Store it as text.""" & vbCrLf
@@ -1299,6 +1308,9 @@ Private Sub SourceDataEngine023(ByRef text As String)
     text = text & "    If fields Is Nothing Then Set fields = LoadLedgerFields()" & vbCrLf
     text = text & "    Set definition = addresses(fileId)" & vbCrLf
     text = text & "    Set book = OpenLedger(definition, True)" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine024(ByRef text As String)
     text = text & "    Set ReadLedgerRecords = ReadOpenLedgerRecords(book, definition, fields, fileId)" & vbCrLf
     text = text & "    book.Close SaveChanges:=False" & vbCrLf
     text = text & "    view.Leave" & vbCrLf
@@ -1309,9 +1321,6 @@ Private Sub SourceDataEngine023(ByRef text As String)
     text = text & "    If Not book Is Nothing Then book.Close SaveChanges:=False" & vbCrLf
     text = text & "    On Error GoTo 0" & vbCrLf
     text = text & "    view.Leave" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine024(ByRef text As String)
     text = text & "    Err.Raise errorNumber, ""ReadLedgerRecords"", errorMessage" & vbCrLf
     text = text & "End Function" & vbCrLf
     text = text & "Public Function ReadOpenLedgerRecords(ByVal book As Workbook, ByVal definition As Object, ByVal fields As Object, ByVal fileId As String) As Collection" & vbCrLf
@@ -1347,9 +1356,12 @@ Private Sub SourceDataEngine024(ByRef text As String)
     text = text & "End Function" & vbCrLf
     text = text & vbCrLf
     text = text & "' Weekly source headers are explicitly mapped in Fields K; duplicate header names are rejected." & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine025(ByRef text As String)
     text = text & "Public Function ReadWeeklySourceRecords(ByVal address As String) As Collection" & vbCrLf
     text = text & "    Dim fields As Object, settings As Worksheet, book As Workbook, sheet As Worksheet" & vbCrLf
-    text = text & "    Dim rowNumber As Long, lastRow As Long, sourceRow As Long, headerRow As Long, firstRow As Long, columnNumber As Long, lastColumn As Long" & vbCrLf
+    text = text & "    Dim rowNumber As Long, lastRow As Long, sourceRow As Long, headerRow As Long, firstRow As Long, columnNumber As Long" & vbCrLf
     text = text & "    Dim headers As Object, mapping As Object, usedColumns As Object, requiredFields As Object" & vbCrLf
     text = text & "    Dim records As New Collection, record As Object, field As Object" & vbCrLf
     text = text & "    Dim fieldId As Variant, headerName As String, value As Variant, key As String, hasData As Boolean, isRequired As Boolean" & vbCrLf
@@ -1357,9 +1369,6 @@ Private Sub SourceDataEngine024(ByRef text As String)
     text = text & "    Dim view As New Class6" & vbCrLf
     text = text & "    On Error GoTo Failed" & vbCrLf
     text = text & "    view.Enter" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine025(ByRef text As String)
     text = text & "    Set fields = LoadLedgerFields()" & vbCrLf
     text = text & "    Set settings = ThisWorkbook.Worksheets(""Address"")" & vbCrLf
     text = text & "    Dim settingsData As Variant, headerData As Variant, sourceData As Variant, dataColumns As Long" & vbCrLf
@@ -1378,20 +1387,10 @@ Private Sub SourceDataEngine025(ByRef text As String)
     text = text & "    Set book = OpenDedicatedBook(address, True)" & vbCrLf
     text = text & "    If book.date1904 Then RaiseEngine ""1904 source date system is not supported.""" & vbCrLf
     text = text & "    Set sheet = book.Worksheets(CStr(settingsData(sourceRow, 4)))" & vbCrLf
-    text = text & "    Set headers = NewLedgerRecord(): Set mapping = NewLedgerRecord()" & vbCrLf
+    text = text & "    Set mapping = NewLedgerRecord()" & vbCrLf
     text = text & "    Set usedColumns = NewLedgerRecord(): Set requiredFields = NewLedgerRecord()" & vbCrLf
-    text = text & "    lastColumn = sheet.columns.count" & vbCrLf
     text = text & "    headerData = sheet.rows(headerRow).Value2" & vbCrLf
-    text = text & "    For columnNumber = 1 To lastColumn" & vbCrLf
-    text = text & "        headerName = CStr(headerData(1, columnNumber))" & vbCrLf
-    text = text & "        If Len(headerName) > 0 Then" & vbCrLf
-    text = text & "            If headers.Exists(headerName) Then" & vbCrLf
-    text = text & "                headers(headerName) = -1&" & vbCrLf
-    text = text & "            Else" & vbCrLf
-    text = text & "                headers.Add headerName, columnNumber" & vbCrLf
-    text = text & "            End If" & vbCrLf
-    text = text & "        End If" & vbCrLf
-    text = text & "    Next columnNumber" & vbCrLf
+    text = text & "    Set headers = IndexHeaderNames(headerData)" & vbCrLf
     text = text & "    lastRow = firstRow - 1" & vbCrLf
     text = text & "    For Each fieldId In fields.keys" & vbCrLf
     text = text & "        Set field = fields(fieldId)" & vbCrLf
@@ -1451,11 +1450,27 @@ Private Sub SourceDataEngine026(ByRef text As String)
     text = text & "    Err.Raise errorNumber, ""ReadWeeklySourceRecords"", errorMessage" & vbCrLf
     text = text & "End Function" & vbCrLf
     text = text & vbCrLf
-    text = text & "Private Function WeeklySourceColumn(ByRef headerData As Variant, ByVal headers As Object, _" & vbCrLf
-    text = text & "                                    ByVal headerName As String, ByVal columnSpec As String) As Long" & vbCrLf
+    text = text & "Private Function IndexHeaderNames(ByRef headerData As Variant) As Object" & vbCrLf
+    text = text & "    Dim headers As Object, columnNumber As Long, headerName As String" & vbCrLf
 End Sub
 
 Private Sub SourceDataEngine027(ByRef text As String)
+    text = text & "    Set headers = NewLedgerRecord()" & vbCrLf
+    text = text & "    For columnNumber = LBound(headerData, 2) To UBound(headerData, 2)" & vbCrLf
+    text = text & "        headerName = CStr(headerData(1, columnNumber))" & vbCrLf
+    text = text & "        If Len(headerName) > 0 Then" & vbCrLf
+    text = text & "            If headers.Exists(headerName) Then" & vbCrLf
+    text = text & "                headers(headerName) = -1&" & vbCrLf
+    text = text & "            Else" & vbCrLf
+    text = text & "                headers.Add headerName, columnNumber" & vbCrLf
+    text = text & "            End If" & vbCrLf
+    text = text & "        End If" & vbCrLf
+    text = text & "    Next columnNumber" & vbCrLf
+    text = text & "    Set IndexHeaderNames = headers" & vbCrLf
+    text = text & "End Function" & vbCrLf
+    text = text & vbCrLf
+    text = text & "Private Function WeeklySourceColumn(ByRef headerData As Variant, ByVal headers As Object, _" & vbCrLf
+    text = text & "                                    ByVal headerName As String, ByVal columnSpec As String) As Long" & vbCrLf
     text = text & "    Dim columnNumber As Long, characterIndex As Long, actualHeader As String" & vbCrLf
     text = text & "    If Len(columnSpec) = 0 Then" & vbCrLf
     text = text & "        If headers.Exists(headerName) Then" & vbCrLf
@@ -1485,6 +1500,9 @@ Private Sub SourceDataEngine027(ByRef text As String)
     text = text & "Private Sub ValidateDateStorage(ByVal previousValue As Variant, ByVal nextValue As Variant, ByVal fieldId As String)" & vbCrLf
     text = text & "    Dim previousIsCompact As Boolean, nextIsCompact As Boolean" & vbCrLf
     text = text & "    If left$(EncodeValue(previousValue), 1) = ""N"" Then" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine028(ByRef text As String)
     text = text & "        previousIsCompact = (CDbl(previousValue) >= 10000000# And CDbl(previousValue) <= 99999999#)" & vbCrLf
     text = text & "        nextIsCompact = (CDbl(nextValue) >= 10000000# And CDbl(nextValue) <= 99999999#)" & vbCrLf
     text = text & "    ElseIf VarType(previousValue) = vbString Then" & vbCrLf
@@ -1501,9 +1519,6 @@ Private Sub SourceDataEngine027(ByRef text As String)
     text = text & "    If Not IsMissing(failure) Then failure = vbNullString" & vbCrLf
     text = text & "    Set config = ThisWorkbook.Worksheets(""Operations"")" & vbCrLf
     text = text & "    archive = Trim$(CStr(config.range(""B4"").Value2))" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine028(ByRef text As String)
     text = text & "    If Len(archive) = 0 Then Exit Sub" & vbCrLf
     text = text & "    retention = config.range(""B5"").Value2" & vbCrLf
     text = text & "    If batch Is Nothing Then" & vbCrLf
@@ -1533,6 +1548,9 @@ Private Sub SourceDataEngine028(ByRef text As String)
     text = text & "    PlannedOperation = ""LedgerTransfer""" & vbCrLf
     text = text & "    If instructions Is Nothing Then Exit Function" & vbCrLf
     text = text & "    For Each instruction In instructions" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine029(ByRef text As String)
     text = text & "        If Not instruction.Exists(""Operation"") Then Exit Function" & vbCrLf
     text = text & "        If Len(operation) = 0 Then operation = CStr(instruction(""Operation""))" & vbCrLf
     text = text & "        If operation <> CStr(instruction(""Operation"")) Then Exit Function" & vbCrLf
@@ -1549,9 +1567,6 @@ Private Sub SourceDataEngine028(ByRef text As String)
     text = text & "        key = LedgerRecordKey(afterRecord, fields)" & vbCrLf
     text = text & "        For Each fieldId In fields.keys" & vbCrLf
     text = text & "            beforeValue = Empty" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine029(ByRef text As String)
     text = text & "            If Not beforeRecord Is Nothing Then beforeValue = beforeRecord(fieldId)" & vbCrLf
     text = text & "            afterValue = afterRecord(fieldId)" & vbCrLf
     text = text & "            If Not LedgerValuesEqual(beforeValue, afterValue) Then _" & vbCrLf
@@ -1581,6 +1596,9 @@ Private Sub SourceDataEngine029(ByRef text As String)
     text = text & "    On Error Resume Next" & vbCrLf
     text = text & "    ReadAuditSetting = Trim$(CStr(ThisWorkbook.Worksheets(""Operations"").range(cellAddress).Value2))" & vbCrLf
     text = text & "End Function" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine030(ByRef text As String)
     text = text & vbCrLf
     text = text & "' Each entry is Array(file, key, field, encoded before, encoded after)." & vbCrLf
     text = text & "' The journal remains the only source for resuming a transfer." & vbCrLf
@@ -1588,7 +1606,7 @@ Private Sub SourceDataEngine029(ByRef text As String)
     text = text & "                               ByVal result As String, ByVal message As String, ByVal entries As Collection)" & vbCrLf
     text = text & "    Dim path As String, book As Workbook, sheet As Worksheet, candidate As Workbook" & vbCrLf
     text = text & "    Dim headers As Variant, data() As Variant, item As Variant, count As Long, firstRow As Long, row As Long, col As Long" & vbCrLf
-    text = text & "    Dim oldSecurity As Long, timestamp As Double, fileName As String, hasAutoSave As Boolean" & vbCrLf
+    text = text & "    Dim oldSecurity As Long, timestamp As Double, fileName As String" & vbCrLf
     text = text & "    Dim checkedOut As Boolean" & vbCrLf
     text = text & "    lastLogError = vbNullString" & vbCrLf
     text = text & "    path = ReadAuditSetting(""B3"")" & vbCrLf
@@ -1597,9 +1615,6 @@ Private Sub SourceDataEngine029(ByRef text As String)
     text = text & "    oldSecurity = Application.AutomationSecurity" & vbCrLf
     text = text & "    Dim view As New Class6" & vbCrLf
     text = text & "    On Error GoTo Failed" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine030(ByRef text As String)
     text = text & "    view.Enter" & vbCrLf
     text = text & "    fileName = Mid$(path, InStrRev(Replace(path, ""\"", ""/""), ""/"") + 1)" & vbCrLf
     text = text & "    If LCase$(Right$(fileName, 5)) <> "".xlsx"" Then Err.Raise 5, , ""Audit location must be an .xlsx workbook.""" & vbCrLf
@@ -1612,12 +1627,7 @@ Private Sub SourceDataEngine030(ByRef text As String)
     text = text & "        Workbooks.CheckOut path" & vbCrLf
     text = text & "        checkedOut = True" & vbCrLf
     text = text & "    End If" & vbCrLf
-    text = text & "    Set book = Workbooks.Open(path, UpdateLinks:=0, readOnly:=False, AddToMru:=False, Notify:=False)" & vbCrLf
-    text = text & "    If book.readOnly Or book.MultiUserEditing Then Err.Raise 5, , ""Audit workbook is not writable exclusively.""" & vbCrLf
-    text = text & "    On Error Resume Next" & vbCrLf
-    text = text & "    hasAutoSave = book.AutoSaveOn" & vbCrLf
-    text = text & "    On Error GoTo Failed" & vbCrLf
-    text = text & "    If hasAutoSave Then Err.Raise 5, , ""Disable AutoSave on the audit workbook.""" & vbCrLf
+    text = text & "    Set book = OpenDedicatedBook(path, False)" & vbCrLf
     text = text & "    If book.Worksheets.count <> 1 Then Err.Raise 5, , ""Audit workbook must have one sheet.""" & vbCrLf
     text = text & "    Set sheet = book.Worksheets(1)" & vbCrLf
     text = text & "    headers = Array(""Actor"", ""LocalTimestamp"", ""Operation"", ""Transaction"", ""File"", ""Key"", ""Field"", ""Before"", ""After"", ""Result"", ""Error"")" & vbCrLf
@@ -1634,6 +1644,9 @@ Private Sub SourceDataEngine030(ByRef text As String)
     text = text & "    If Not entries Is Nothing Then count = entries.count" & vbCrLf
     text = text & "    If count = 0 Then count = 1" & vbCrLf
     text = text & "    If firstRow + count - 1 > sheet.rows.count Then Err.Raise 5, , ""Audit workbook capacity exceeded.""" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine031(ByRef text As String)
     text = text & "    ReDim data(1 To count, 1 To 11)" & vbCrLf
     text = text & "    timestamp = CDbl(Now)" & vbCrLf
     text = text & "    For row = 1 To count" & vbCrLf
@@ -1645,9 +1658,6 @@ Private Sub SourceDataEngine030(ByRef text As String)
     text = text & "                For col = 0 To 4" & vbCrLf
     text = text & "                    If Len(CStr(item(col))) > 0 Then data(row, col + 5) = ""'"" & CStr(item(col))" & vbCrLf
     text = text & "                Next col" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine031(ByRef text As String)
     text = text & "            End If" & vbCrLf
     text = text & "        End If" & vbCrLf
     text = text & "        data(row, 10) = ""'"" & result" & vbCrLf
@@ -1682,6 +1692,9 @@ Private Sub SourceDataEngine031(ByRef text As String)
     text = text & "End Sub" & vbCrLf
     text = text & vbCrLf
     text = text & "Private Function SnapshotName(ByVal day As Date) As String" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine032(ByRef text As String)
     text = text & "    SnapshotName = ""B"" & Format$(day, ""yyyymmdd"")" & vbCrLf
     text = text & "End Function" & vbCrLf
     text = text & vbCrLf
@@ -1691,37 +1704,8 @@ Private Sub SourceDataEngine031(ByRef text As String)
     text = text & "End Function" & vbCrLf
     text = text & vbCrLf
     text = text & "Private Function BackupBook(ByVal path As String, ByVal readOnly As Boolean) As Workbook" & vbCrLf
-    text = text & "    Dim book As Workbook, opened As Workbook, fileName As String, number As Long, message As String" & vbCrLf
-    text = text & "    Dim oldEvents As Boolean, oldSecurity As Long, hasAutoSave As Boolean" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine032(ByRef text As String)
-    text = text & "    oldEvents = Application.EnableEvents: oldSecurity = Application.AutomationSecurity" & vbCrLf
-    text = text & "    On Error GoTo Failed" & vbCrLf
-    text = text & "    fileName = Mid$(path, InStrRev(Replace(path, ""\"", ""/""), ""/"") + 1)" & vbCrLf
-    text = text & "    If LCase$(Right$(fileName, 5)) <> "".xlsx"" Then Err.Raise 5, , ""Expected an .xlsx workbook: "" & path" & vbCrLf
-    text = text & "    For Each opened In Workbooks" & vbCrLf
-    text = text & "        If StrComp(opened.name, fileName, vbTextCompare) = 0 Then Err.Raise 5, , ""Close the already-open workbook: "" & fileName" & vbCrLf
-    text = text & "    Next opened" & vbCrLf
-    text = text & "    Application.EnableEvents = False: Application.AutomationSecurity = 3" & vbCrLf
-    text = text & "    Set book = Workbooks.Open(path, UpdateLinks:=0, readOnly:=readOnly, AddToMru:=False, Notify:=False)" & vbCrLf
-    text = text & "    If Not readOnly Then" & vbCrLf
-    text = text & "        If book.readOnly Or book.MultiUserEditing Then Err.Raise 5, , ""Workbook is not writable exclusively: "" & path" & vbCrLf
-    text = text & "        On Error Resume Next" & vbCrLf
-    text = text & "        hasAutoSave = book.AutoSaveOn" & vbCrLf
-    text = text & "        On Error GoTo Failed" & vbCrLf
-    text = text & "        If hasAutoSave Then Err.Raise 5, , ""Disable AutoSave before backup or restore: "" & path" & vbCrLf
-    text = text & "    End If" & vbCrLf
-    text = text & "    Application.EnableEvents = oldEvents: Application.AutomationSecurity = oldSecurity" & vbCrLf
-    text = text & "    Set BackupBook = book" & vbCrLf
-    text = text & "    Exit Function" & vbCrLf
-    text = text & "Failed:" & vbCrLf
-    text = text & "    number = Err.number: message = Err.Description" & vbCrLf
-    text = text & "    On Error Resume Next" & vbCrLf
-    text = text & "    If Not book Is Nothing Then book.Close False" & vbCrLf
-    text = text & "    Application.EnableEvents = oldEvents: Application.AutomationSecurity = oldSecurity" & vbCrLf
-    text = text & "    On Error GoTo 0" & vbCrLf
-    text = text & "    Err.Raise number, ""DailyBackup"", message" & vbCrLf
+    text = text & "    If LCase$(Right$(path, 5)) <> "".xlsx"" Then Err.Raise 5, , ""Expected an .xlsx workbook: "" & path" & vbCrLf
+    text = text & "    Set BackupBook = OpenDedicatedBook(path, readOnly)" & vbCrLf
     text = text & "End Function" & vbCrLf
     text = text & vbCrLf
     text = text & "' The workbook is a SharePoint-compatible container for daily typed CSV tables." & vbCrLf
@@ -1729,8 +1713,8 @@ Private Sub SourceDataEngine032(ByRef text As String)
     text = text & "Public Function CreateDailyBackup(ByVal archivePath As String, ByVal targets As Object, _" & vbCrLf
     text = text & "                                  ByVal retentionDays As Long, Optional ByVal asOf As Date, Optional ByVal observer As Object) As Boolean" & vbCrLf
     text = text & "    Dim archive As Workbook, snapshot As Worksheet, fileId As Variant, backupContext As Object" & vbCrLf
-    text = text & "    Dim day As Date, cutoff As Date, data As Variant, index As Long, name As String" & vbCrLf
-    text = text & "    Dim partCount As Long, part As Long, digests As New Collection" & vbCrLf
+    text = text & "    Dim day As Date, cutoff As Date" & vbCrLf
+    text = text & "    Dim partCount As Long, digests As New Collection" & vbCrLf
     text = text & "    Dim oldAlerts As Boolean, number As Long, message As String, checkedOut As Boolean" & vbCrLf
     text = text & "    oldAlerts = Application.DisplayAlerts" & vbCrLf
     text = text & "    Dim view As New Class6" & vbCrLf
@@ -1741,9 +1725,6 @@ Private Sub SourceDataEngine032(ByRef text As String)
     text = text & "    If targets.count = 0 Then Err.Raise 5, , ""No backup targets.""" & vbCrLf
     text = text & "    If asOf = 0 Then asOf = Date" & vbCrLf
     text = text & "    day = DateValue(asOf)" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine033(ByRef text As String)
     text = text & "    cutoff = DateAdd(""d"", 1 - retentionDays, day)" & vbCrLf
     text = text & "    For Each fileId In targets.keys" & vbCrLf
     text = text & "        If StrComp(Replace(archivePath, ""\"", ""/""), Replace(CStr(targets(fileId)), ""\"", ""/""), vbTextCompare) = 0 Then _" & vbCrLf
@@ -1759,6 +1740,9 @@ Private Sub SourceDataEngine033(ByRef text As String)
     text = text & "            Set archive = Nothing" & vbCrLf
     text = text & "            view.Leave" & vbCrLf
     text = text & "            Exit Function" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine033(ByRef text As String)
     text = text & "        End If" & vbCrLf
     text = text & "    End If" & vbCrLf
     text = text & "    Set snapshot = Nothing" & vbCrLf
@@ -1783,13 +1767,7 @@ Private Sub SourceDataEngine033(ByRef text As String)
     text = text & "        archive.Close False: Set archive = Nothing" & vbCrLf
     text = text & "        Set archive = BackupBook(archivePath, False)" & vbCrLf
     text = text & "        ValidateBackupDay archive, day" & vbCrLf
-    text = text & "        For part = 1 To partCount" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine034(ByRef text As String)
-    text = text & "            Set snapshot = archive.Worksheets(BackupPartName(day, part))" & vbCrLf
-    text = text & "            If CStr(snapshot.Range(""D1"").Value2) <> CStr(digests(part)) Then RaiseEngine ""Saved backup digest differs.""" & vbCrLf
-    text = text & "        Next part" & vbCrLf
+    text = text & "        VerifyBackupDigests archive, day, digests" & vbCrLf
     text = text & "        CreateDailyBackup = True" & vbCrLf
     text = text & "    Else" & vbCrLf
     text = text & "        ValidateBackupDay archive, day" & vbCrLf
@@ -1797,14 +1775,7 @@ Private Sub SourceDataEngine034(ByRef text As String)
     text = text & vbCrLf
     text = text & "    ' Retention starts only after a saved, readable snapshot has been verified." & vbCrLf
     text = text & "    Application.DisplayAlerts = False" & vbCrLf
-    text = text & "    For index = archive.Worksheets.count To 1 Step -1" & vbCrLf
-    text = text & "        name = archive.Worksheets(index).name" & vbCrLf
-    text = text & "        If IsBackupPartName(name) Then" & vbCrLf
-    text = text & "            If Left$(name, 9) < SnapshotName(cutoff) Then" & vbCrLf
-    text = text & "                If IsBackupSchema(archive.Worksheets(index).Range(""A1"").Value2) Then archive.Worksheets(index).Delete" & vbCrLf
-    text = text & "            End If" & vbCrLf
-    text = text & "        End If" & vbCrLf
-    text = text & "    Next index" & vbCrLf
+    text = text & "    RemoveExpiredBackups archive, cutoff" & vbCrLf
     text = text & "    If Not archive.saved Then archive.Save" & vbCrLf
     text = text & "    If Not archive.saved Then Err.Raise 5, , ""Backup save did not complete.""" & vbCrLf
     text = text & "    FinishBackupWrite archive, checkedOut" & vbCrLf
@@ -1817,9 +1788,33 @@ Private Sub SourceDataEngine034(ByRef text As String)
     text = text & "    CancelBackupWrite archive, archivePath, checkedOut" & vbCrLf
     text = text & "    Application.DisplayAlerts = oldAlerts" & vbCrLf
     text = text & "    On Error GoTo 0" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine034(ByRef text As String)
     text = text & "    view.Leave" & vbCrLf
     text = text & "    Err.Raise number, ""CreateDailyBackup"", message" & vbCrLf
     text = text & "End Function" & vbCrLf
+    text = text & vbCrLf
+    text = text & "Private Sub VerifyBackupDigests(ByVal archive As Workbook, ByVal day As Date, ByVal digests As Collection)" & vbCrLf
+    text = text & "    Dim part As Long, snapshot As Worksheet, partCount As Long" & vbCrLf
+    text = text & "    partCount = digests.count" & vbCrLf
+    text = text & "        For part = 1 To partCount" & vbCrLf
+    text = text & "            Set snapshot = archive.Worksheets(BackupPartName(day, part))" & vbCrLf
+    text = text & "            If CStr(snapshot.Range(""D1"").Value2) <> CStr(digests(part)) Then RaiseEngine ""Saved backup digest differs.""" & vbCrLf
+    text = text & "        Next part" & vbCrLf
+    text = text & "End Sub" & vbCrLf
+    text = text & vbCrLf
+    text = text & "Private Sub RemoveExpiredBackups(ByVal archive As Workbook, ByVal cutoff As Date)" & vbCrLf
+    text = text & "    Dim index As Long, name As String" & vbCrLf
+    text = text & "    For index = archive.Worksheets.count To 1 Step -1" & vbCrLf
+    text = text & "        name = archive.Worksheets(index).name" & vbCrLf
+    text = text & "        If IsBackupPartName(name) Then" & vbCrLf
+    text = text & "            If Left$(name, 9) < SnapshotName(cutoff) Then" & vbCrLf
+    text = text & "                If IsBackupSchema(archive.Worksheets(index).Range(""A1"").Value2) Then archive.Worksheets(index).Delete" & vbCrLf
+    text = text & "            End If" & vbCrLf
+    text = text & "        End If" & vbCrLf
+    text = text & "    Next index" & vbCrLf
+    text = text & "End Sub" & vbCrLf
     text = text & vbCrLf
     text = text & "Private Function BackupHasExpiredSheets(ByVal archive As Workbook, ByVal cutoff As Date) As Boolean" & vbCrLf
     text = text & "    Dim sheet As Worksheet, name As String" & vbCrLf
@@ -1832,9 +1827,6 @@ Private Sub SourceDataEngine034(ByRef text As String)
     text = text & "                    Exit Function" & vbCrLf
     text = text & "                End If" & vbCrLf
     text = text & "            End If" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine035(ByRef text As String)
     text = text & "        End If" & vbCrLf
     text = text & "    Next sheet" & vbCrLf
     text = text & "End Function" & vbCrLf
@@ -1844,6 +1836,9 @@ Private Sub SourceDataEngine035(ByRef text As String)
     text = text & "    If Not Workbooks.CanCheckOut(path) Then Err.Raise 5, , ""Cannot obtain exclusive SharePoint checkout.""" & vbCrLf
     text = text & "    Workbooks.CheckOut path" & vbCrLf
     text = text & "    BeginBackupCheckout = True" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine035(ByRef text As String)
     text = text & "End Function" & vbCrLf
     text = text & vbCrLf
     text = text & "Private Sub FinishBackupWrite(ByRef book As Workbook, ByRef checkedOut As Boolean)" & vbCrLf
@@ -1880,9 +1875,6 @@ Private Sub SourceDataEngine035(ByRef text As String)
     text = text & "End Sub" & vbCrLf
     text = text & vbCrLf
     text = text & "Private Sub CollectBackupFile(ByVal context As Object, ByVal fileId As String, ByVal path As String, ByVal observer As Object)" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine036(ByRef text As String)
     text = text & "    Dim book As Workbook, sheet As Worksheet, used As range, values As Variant, formulas As Variant, mask() As Boolean" & vbCrLf
     text = text & "    Dim row As Long, col As Long, value As Variant, kind As String, payload As String" & vbCrLf
     text = text & "    Dim number As Long, message As String, records As New Collection" & vbCrLf
@@ -1892,6 +1884,9 @@ Private Sub SourceDataEngine036(ByRef text As String)
     text = text & "    AppendBackupRecord context, records, Array(""W"", fileId, """", 0&, 0&, ""B"", IIf(book.date1904, ""1"", ""0""))" & vbCrLf
     text = text & "    For Each sheet In book.Worksheets" & vbCrLf
     text = text & "        AppendBackupRecord context, records, Array(""S"", fileId, sheet.name, 0&, 0&, """", """")" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine036(ByRef text As String)
     text = text & "        Set used = sheet.UsedRange" & vbCrLf
     text = text & "        values = ReadValues(used): formulas = ReadFormulaValues(used)" & vbCrLf
     text = text & "        ReDim mask(1 To used.rows.count, 1 To used.columns.count)" & vbCrLf
@@ -1916,12 +1911,12 @@ Private Sub SourceDataEngine036(ByRef text As String)
     text = text & "    On Error GoTo 0" & vbCrLf
     text = text & "    Err.Raise number, ""CollectBackupFile"", fileId & "": "" & message & "" / row "" & row & "" / column "" & col" & vbCrLf
     text = text & "End Sub" & vbCrLf
-    text = text & "" & vbCrLf
+    text = text & vbCrLf
     text = text & "Private Sub AppendBackupRecord(ByVal context As Object, ByRef records As Collection, ByVal item As Variant)" & vbCrLf
     text = text & "    records.Add item" & vbCrLf
     text = text & "    If records.count >= BACKUP_PART_SIZE Then FlushBackupRecords context, records" & vbCrLf
     text = text & "End Sub" & vbCrLf
-    text = text & "" & vbCrLf
+    text = text & vbCrLf
     text = text & "Private Sub FlushBackupRecords(ByVal context As Object, ByRef records As Collection)" & vbCrLf
     text = text & "    Dim archive As Workbook, digests As Collection, part As Long" & vbCrLf
     text = text & "    If records.count = 0 Then Exit Sub" & vbCrLf
@@ -1937,6 +1932,9 @@ Private Sub SourceDataEngine036(ByRef text As String)
     text = text & "    If isFormula Then" & vbCrLf
     text = text & "        kind = ""F"": payload = CStr(formula)" & vbCrLf
     text = text & "    Else" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine037(ByRef text As String)
     text = text & "        Select Case VarType(value)" & vbCrLf
     text = text & "            Case vbString: kind = ""T"": payload = CStr(value)" & vbCrLf
     text = text & "            Case vbBoolean: kind = ""B"": payload = IIf(value, ""1"", ""0"")" & vbCrLf
@@ -1944,9 +1942,6 @@ Private Sub SourceDataEngine036(ByRef text As String)
     text = text & "            Case vbError" & vbCrLf
     text = text & "                codes = BackupErrorCodes(): kind = ""E"": payload = vbNullString" & vbCrLf
     text = text & "                For index = 1 To UBound(codes)" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine037(ByRef text As String)
     text = text & "                    If CStr(value) = CStr(CVErr(codes(index))) Then" & vbCrLf
     text = text & "                        payload = CStr(index): Exit For" & vbCrLf
     text = text & "                    End If" & vbCrLf
@@ -1985,6 +1980,9 @@ Private Sub SourceDataEngine037(ByRef text As String)
     text = text & "    Dim data() As Variant, item As Variant, row As Long" & vbCrLf
     text = text & "    ReDim data(1 To records.count + 2, 1 To 7)" & vbCrLf
     text = text & "    data(1, 1) = SNAPSHOT_SCHEMA: data(1, 2) = CDbl(day): data(1, 3) = records.count" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine038(ByRef text As String)
     text = text & "    data(2, 1) = ""Record"": data(2, 2) = ""FileId"": data(2, 3) = ""Worksheet""" & vbCrLf
     text = text & "    data(2, 4) = ""Row"": data(2, 5) = ""Column"": data(2, 6) = ""Type"": data(2, 7) = ""Payload""" & vbCrLf
     text = text & "    row = 2" & vbCrLf
@@ -1992,9 +1990,6 @@ Private Sub SourceDataEngine037(ByRef text As String)
     text = text & "        row = row + 1" & vbCrLf
     text = text & "        data(row, 1) = item(0): data(row, 2) = ""S"" & item(1): data(row, 3) = ""S"" & item(2)" & vbCrLf
     text = text & "        data(row, 4) = item(3): data(row, 5) = item(4)" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine038(ByRef text As String)
     text = text & "        data(row, 6) = ""S"" & item(5): data(row, 7) = ""S"" & item(6)" & vbCrLf
     text = text & "    Next item" & vbCrLf
     text = text & "    data(1, 4) = SnapshotDigest(data)" & vbCrLf
@@ -2033,6 +2028,9 @@ Private Sub SourceDataEngine038(ByRef text As String)
     text = text & "            Dim row As Long, fileKey As String" & vbCrLf
     text = text & "            fileKey = CStr(data(3, 2))" & vbCrLf
     text = text & "            For row = 3 To UBound(data, 1)" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine039(ByRef text As String)
     text = text & "                If CStr(data(row, 2)) <> fileKey Then RaiseEngine ""Mixed file IDs in backup part.""" & vbCrLf
     text = text & "            Next row" & vbCrLf
     text = text & "        End If" & vbCrLf
@@ -2040,9 +2038,6 @@ Private Sub SourceDataEngine038(ByRef text As String)
     text = text & "End Sub" & vbCrLf
     text = text & vbCrLf
     text = text & "Public Sub RestoreBackupData(ByVal archivePath As String, ByVal day As Date, ByVal fileId As String, ByVal targetPath As String)" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine039(ByRef text As String)
     text = text & "    Dim archive As Workbook, snapshot As Worksheet, data As Variant, number As Long, message As String" & vbCrLf
     text = text & "    Dim view As New Class6" & vbCrLf
     text = text & "    On Error GoTo Failed" & vbCrLf
@@ -2081,6 +2076,9 @@ Private Sub SourceDataEngine039(ByRef text As String)
     text = text & "    Set sheet = csv.Worksheets(1)" & vbCrLf
     text = text & "    lastRow = LastContentRow(sheet, 1)" & vbCrLf
     text = text & "    If lastRow < 3 Then Err.Raise 5, , ""Incomplete CSV.""" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine040(ByRef text As String)
     text = text & "    content = sheet.range(""A1:G"" & lastRow).Value2" & vbCrLf
     text = text & "    If CStr(content(1, 1)) <> SNAPSHOT_SCHEMA Or CLng(content(1, 3)) <> lastRow - 2 Then _" & vbCrLf
     text = text & "        Err.Raise 5, , ""CSV schema or record count mismatch.""" & vbCrLf
@@ -2088,9 +2086,6 @@ Private Sub SourceDataEngine039(ByRef text As String)
     text = text & "    data = sheet.range(""A3:G"" & lastRow).Value2" & vbCrLf
     text = text & "    csv.Close False: Set csv = Nothing" & vbCrLf
     text = text & "    RestoreBackupRows data, fileId, targetPath" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine040(ByRef text As String)
     text = text & "    view.Leave" & vbCrLf
     text = text & "    Exit Sub" & vbCrLf
     text = text & "Failed:" & vbCrLf
@@ -2129,6 +2124,9 @@ Private Sub SourceDataEngine040(ByRef text As String)
     text = text & "        Set sheet = sheets(name)" & vbCrLf
     text = text & "        ValidateRestoreLayout sheet" & vbCrLf
     text = text & "    Next name" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine041(ByRef text As String)
     text = text & "    ApplyBackupData data, fileId, sheets, False" & vbCrLf
     text = text & "    ApplyBackupData data, fileId, sheets, True" & vbCrLf
     text = text & "    target.Save" & vbCrLf
@@ -2136,9 +2134,6 @@ Private Sub SourceDataEngine040(ByRef text As String)
     text = text & "    FinishBackupWrite target, checkedOut" & vbCrLf
     text = text & "    Set target = BackupBook(targetPath, True)" & vbCrLf
     text = text & "    Set sheets = CreateObject(""Scripting.Dictionary"")" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine041(ByRef text As String)
     text = text & "    For Each sheet In target.Worksheets" & vbCrLf
     text = text & "        sheets.Add sheet.name, sheet" & vbCrLf
     text = text & "    Next sheet" & vbCrLf
@@ -2177,6 +2172,9 @@ Private Sub SourceDataEngine041(ByRef text As String)
     text = text & "            MarkFormulaCells target, mask" & vbCrLf
     text = text & "        Else" & vbCrLf
     text = text & "            ReDim output(1 To lastRow, 1 To lastColumn)" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine042(ByRef text As String)
     text = text & "        End If" & vbCrLf
     text = text & "        For sourceRow = 1 To UBound(data, 1)" & vbCrLf
     text = text & "            If data(sourceRow, 1) = ""C"" And data(sourceRow, 2) = ""S"" & fileId And data(sourceRow, 3) = ""S"" & CStr(name) Then" & vbCrLf
@@ -2184,9 +2182,6 @@ Private Sub SourceDataEngine041(ByRef text As String)
     text = text & "                If present(row, column) Then RaiseEngine ""Duplicate backup cell coordinates.""" & vbCrLf
     text = text & "                present(row, column) = True" & vbCrLf
     text = text & "                kind = Mid$(data(sourceRow, 6), 2): payload = Mid$(data(sourceRow, 7), 2)" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine042(ByRef text As String)
     text = text & "                If verifyOnly Then" & vbCrLf
     text = text & "                    EncodeBackupValue values(row, column), formulas(row, column), mask(row, column), actualKind, actualPayload" & vbCrLf
     text = text & "                    If actualKind <> kind Or StrComp(actualPayload, payload, vbBinaryCompare) <> 0 Then RaiseEngine ""Restored data differs: "" & name & "" / "" & row & "" / "" & column" & vbCrLf
@@ -2225,6 +2220,9 @@ Private Sub SourceDataEngine042(ByRef text As String)
     text = text & "    If IsNull(flag) Then RaiseEngine ""Restore requires an unmerged template: "" & sheet.name" & vbCrLf
     text = text & "    If CBool(flag) Then RaiseEngine ""Restore requires an unmerged template: "" & sheet.name" & vbCrLf
     text = text & "    If sheet.ListObjects.count > 0 Then RaiseEngine ""Restore requires a plain-range template: "" & sheet.name" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine043(ByRef text As String)
     text = text & "    ReDim mask(1 To area.rows.count, 1 To area.columns.count)" & vbCrLf
     text = text & "    MarkFormulaCells area, mask" & vbCrLf
     text = text & "End Sub" & vbCrLf
@@ -2232,9 +2230,6 @@ Private Sub SourceDataEngine042(ByRef text As String)
     text = text & "Public Sub ExportBackupCsv(ByVal archivePath As String, ByVal day As Date, ByVal csvPath As String)" & vbCrLf
     text = text & "    Dim archive As Workbook, snapshot As Worksheet, csv As Workbook, number As Long, message As String, data As Variant" & vbCrLf
     text = text & "    Dim view As New Class6" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine043(ByRef text As String)
     text = text & "    On Error GoTo Failed" & vbCrLf
     text = text & "    view.Enter" & vbCrLf
     text = text & "    Set archive = BackupBook(archivePath, True)" & vbCrLf
@@ -2273,6 +2268,9 @@ Private Sub SourceDataEngine043(ByRef text As String)
     text = text & "    csv.SaveAs csvPath, xlCSVUTF8, Local:=False" & vbCrLf
     text = text & "    csv.Close False: archive.Close False" & vbCrLf
     text = text & "    view.Leave" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine044(ByRef text As String)
     text = text & "    Exit Sub" & vbCrLf
     text = text & "Failed:" & vbCrLf
     text = text & "    number = Err.number: message = Err.Description" & vbCrLf
@@ -2280,9 +2278,6 @@ Private Sub SourceDataEngine043(ByRef text As String)
     text = text & "    If Not csv Is Nothing Then csv.Close False" & vbCrLf
     text = text & "    If Not archive Is Nothing Then archive.Close False" & vbCrLf
     text = text & "    On Error GoTo 0" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine044(ByRef text As String)
     text = text & "    view.Leave" & vbCrLf
     text = text & "    Err.Raise number, ""ExportBackupCsv"", message" & vbCrLf
     text = text & "End Sub" & vbCrLf
@@ -2321,6 +2316,9 @@ Private Sub SourceDataEngine044(ByRef text As String)
     text = text & "            If result.Exists(CStr(key)) Then" & vbCrLf
     text = text & "                If result(CStr(key)) <> result(target) Then Err.Raise 5, ""ExtractFieldMap"", ""Conflicting alias: "" & CStr(key)" & vbCrLf
     text = text & "            Else" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine045(ByRef text As String)
     text = text & "                result.Add CStr(key), result(target)" & vbCrLf
     text = text & "            End If" & vbCrLf
     text = text & "        Next" & vbCrLf
@@ -2328,9 +2326,6 @@ Private Sub SourceDataEngine044(ByRef text As String)
     text = text & "    Set ExtractFieldMap = result" & vbCrLf
     text = text & "End Function" & vbCrLf
     text = text & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine045(ByRef text As String)
     text = text & "Private Sub AddField(ByVal result As Object, ByVal name As String, ByVal position As Long)" & vbCrLf
     text = text & "    If result.Exists(name) Then Err.Raise 5, ""ExtractFieldMap"", ""Duplicate header: "" & name" & vbCrLf
     text = text & "    result.Add name, position" & vbCrLf
@@ -2369,6 +2364,9 @@ Private Sub SourceDataEngine045(ByRef text As String)
     text = text & "    If IsEmpty(value) Or IsNull(value) Then ExtractIsBlank = True: Exit Function" & vbCrLf
     text = text & "    content = CStr(value)" & vbCrLf
     text = text & "    content = Replace(content, vbCr, """")" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine046(ByRef text As String)
     text = text & "    content = Replace(content, vbLf, """")" & vbCrLf
     text = text & "    content = Replace(content, vbTab, """")" & vbCrLf
     text = text & "    content = Replace(content, ChrW$(12288), """")" & vbCrLf
@@ -2376,9 +2374,6 @@ Private Sub SourceDataEngine045(ByRef text As String)
     text = text & "    ExtractIsBlank = (Len(Trim$(content)) = 0)" & vbCrLf
     text = text & "End Function" & vbCrLf
     text = text & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine046(ByRef text As String)
     text = text & "Public Function ExtractDateValue(ByVal value As Variant, Optional ByVal date1904 As Boolean = False) As Date" & vbCrLf
     text = text & "    Dim number As Double, textValue As String" & vbCrLf
     text = text & "    If IsObject(value) Or IsError(value) Or IsNull(value) Or IsEmpty(value) Then Err.Raise 5, ""ExtractDateValue"", ""Invalid date.""" & vbCrLf
@@ -2417,6 +2412,9 @@ Private Sub SourceDataEngine046(ByRef text As String)
     text = text & "    amount = CLng(requested)" & vbCrLf
     text = text & "    On Error GoTo InvalidDate" & vbCrLf
     text = text & "    Select Case unitName" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine047(ByRef text As String)
     text = text & "        Case ""D"": ExtractRelativeDate = DateAdd(""d"", amount, DateValue(baseDate))" & vbCrLf
     text = text & "        Case ""M"": ExtractRelativeDate = DateAdd(""m"", amount, DateValue(baseDate))" & vbCrLf
     text = text & "        Case ""Y"": ExtractRelativeDate = DateAdd(""yyyy"", amount, DateValue(baseDate))" & vbCrLf
@@ -2424,9 +2422,6 @@ Private Sub SourceDataEngine046(ByRef text As String)
     text = text & "    End Select" & vbCrLf
     text = text & "    Exit Function" & vbCrLf
     text = text & "InvalidDate:" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine047(ByRef text As String)
     text = text & "    Err.Raise 5, ""ExtractRelativeDate"", ""Relative date is outside the supported range.""" & vbCrLf
     text = text & "End Function" & vbCrLf
     text = text & vbCrLf
@@ -2465,6 +2460,9 @@ Private Sub SourceDataEngine047(ByRef text As String)
     text = text & "    If rowCount = 0 Then ExtractRows = Array(): Exit Function" & vbCrLf
     text = text & "    ReDim Preserve rows(1 To rowCount)" & vbCrLf
     text = text & "    If sorts.count > 0 And rowCount > 1 Then ExtractMergeSort rows, data, map, sorts, date1904" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine048(ByRef text As String)
     text = text & "    ExtractRows = rows" & vbCrLf
     text = text & "End Function" & vbCrLf
     text = text & vbCrLf
@@ -2472,9 +2470,6 @@ Private Sub SourceDataEngine047(ByRef text As String)
     text = text & "                           ByVal sorts As Collection, ByVal baseDate As Date, ByVal date1904 As Boolean)" & vbCrLf
     text = text & "    Dim condition As Variant, item As Variant, column As Long, op As String, fieldType As String" & vbCrLf
     text = text & "    Dim unused As Variant" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine048(ByRef text As String)
     text = text & "    For Each condition In conditions" & vbCrLf
     text = text & "        If CBool(condition(""IsEnabled"")) Then" & vbCrLf
     text = text & "            column = ExtractResolveField(map, CStr(condition(""FieldKey"")), data)" & vbCrLf
@@ -2513,6 +2508,9 @@ Private Sub SourceDataEngine048(ByRef text As String)
     text = text & "        Case Else: Err.Raise 5, ""ExtractTypedValue"", ""Unknown value type.""" & vbCrLf
     text = text & "    End Select" & vbCrLf
     text = text & "End Function" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine049(ByRef text As String)
     text = text & vbCrLf
     text = text & "Private Function ExtractCheck(ByVal cellValue As Variant, ByVal condition As Object, _" & vbCrLf
     text = text & "                              ByVal baseDate As Date, ByVal date1904 As Boolean) As Boolean" & vbCrLf
@@ -2520,9 +2518,6 @@ Private Sub SourceDataEngine048(ByRef text As String)
     text = text & "    Dim comparison As Long" & vbCrLf
     text = text & "    op = UCase$(CStr(condition(""Comparison"")))" & vbCrLf
     text = text & "    If op = ""BLANK"" Then ExtractCheck = ExtractIsBlank(cellValue): Exit Function" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine049(ByRef text As String)
     text = text & "    If op = ""NOTBLANK"" Then ExtractCheck = Not ExtractIsBlank(cellValue): Exit Function" & vbCrLf
     text = text & "    If ExtractIsBlank(cellValue) Then Exit Function" & vbCrLf
     text = text & "    fieldType = UCase$(CStr(condition(""ValueType"")))" & vbCrLf
@@ -2561,6 +2556,9 @@ Private Sub SourceDataEngine049(ByRef text As String)
     text = text & "    Err.Raise 5, ""ExtractCheck"", ""Nonblank source value does not match the declared type: "" & fieldType" & vbCrLf
     text = text & "End Function" & vbCrLf
     text = text & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine050(ByRef text As String)
     text = text & "Private Sub ExtractMergeSort(ByRef indices() As Long, ByVal data As Variant, ByVal map As Object, _" & vbCrLf
     text = text & "                             ByVal sorts As Collection, ByVal date1904 As Boolean)" & vbCrLf
     text = text & "    Dim buffer() As Long" & vbCrLf
@@ -2568,9 +2566,6 @@ Private Sub SourceDataEngine049(ByRef text As String)
     text = text & "    ExtractMergeRange indices, buffer, LBound(indices), UBound(indices), data, map, sorts, date1904" & vbCrLf
     text = text & "End Sub" & vbCrLf
     text = text & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine050(ByRef text As String)
     text = text & "Private Sub ExtractMergeRange(ByRef indices() As Long, ByRef buffer() As Long, ByVal low As Long, ByVal high As Long, _" & vbCrLf
     text = text & "                              ByVal data As Variant, ByVal map As Object, ByVal sorts As Collection, ByVal date1904 As Boolean)" & vbCrLf
     text = text & "    Dim middle As Long, leftIndex As Long, rightIndex As Long, outputIndex As Long" & vbCrLf
@@ -2609,6 +2604,9 @@ Private Sub SourceDataEngine050(ByRef text As String)
     text = text & "                result = Sgn(StrComp(CStr(first), CStr(second), vbTextCompare))" & vbCrLf
     text = text & "            Else" & vbCrLf
     text = text & "                If CDbl(first) < CDbl(second) Then" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine051(ByRef text As String)
     text = text & "                    result = -1" & vbCrLf
     text = text & "                ElseIf CDbl(first) > CDbl(second) Then" & vbCrLf
     text = text & "                    result = 1" & vbCrLf
@@ -2616,9 +2614,6 @@ Private Sub SourceDataEngine050(ByRef text As String)
     text = text & "                    result = 0" & vbCrLf
     text = text & "                End If" & vbCrLf
     text = text & "            End If" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine051(ByRef text As String)
     text = text & "            If result <> 0 Then" & vbCrLf
     text = text & "                If CBool(item(""IsDescending"")) Then result = -result" & vbCrLf
     text = text & "                ExtractCompareRows = result: Exit Function" & vbCrLf
@@ -2657,6 +2652,9 @@ Private Sub SourceDataEngine051(ByRef text As String)
     text = text & "    Dim item As Object" & vbCrLf
     text = text & "    Set item = CreateObject(""Scripting.Dictionary"")" & vbCrLf
     text = text & "    item.CompareMode = vbTextCompare" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine052(ByRef text As String)
     text = text & "    item.Add ""FieldKey"", fieldKey: item.Add ""Comparison"", UCase$(comparison)" & vbCrLf
     text = text & "    item.Add ""ValueType"", UCase$(valueType): item.Add ""FirstValue"", firstValue" & vbCrLf
     text = text & "    item.Add ""SecondValue"", secondValue: item.Add ""IsRelativeDate"", isRelativeDate" & vbCrLf
@@ -2664,9 +2662,6 @@ Private Sub SourceDataEngine051(ByRef text As String)
     text = text & "    Set ExtractMakeCondition = item" & vbCrLf
     text = text & "End Function" & vbCrLf
     text = text & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine052(ByRef text As String)
     text = text & "Public Function ExtractMakeSort(ByVal fieldKey As String, ByVal valueType As String, Optional ByVal isDescending As Boolean = False) As Object" & vbCrLf
     text = text & "    Dim item As Object" & vbCrLf
     text = text & "    Set item = CreateObject(""Scripting.Dictionary"")" & vbCrLf
@@ -2705,6 +2700,9 @@ Private Sub SourceDataEngine052(ByRef text As String)
     text = text & "        If area.HasFormula Or area.MergeCells Then RaiseEngine ""旧抽出設定に数式または結合セルがあります。""" & vbCrLf
     text = text & "        copyValues = area.Value2" & vbCrLf
     text = text & "        PrefixProfileText copyValues" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine053(ByRef text As String)
     text = text & "        Set sheet = host.Worksheets.Add(after:=host.Worksheets(host.Worksheets.count))" & vbCrLf
     text = text & "        sheet.name = RANGE_STORAGE_SHEET" & vbCrLf
     text = text & "        Set area = sheet.Cells(1, 1).Resize(UBound(copyValues, 1), UBound(copyValues, 2))" & vbCrLf
@@ -2712,9 +2710,6 @@ Private Sub SourceDataEngine052(ByRef text As String)
     text = text & "    End If" & vbCrLf
     text = text & "    Set ExtractStorage = area" & vbCrLf
     text = text & "End Function" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine053(ByRef text As String)
     text = text & vbCrLf
     text = text & "Private Function ProfileHeaders() As Variant" & vbCrLf
     text = text & "    ProfileHeaders = Array(""ProfileId"", ""RecordType"", ""Sequence"", ""ProfileName"", ""MatchAny"", ""FieldKey"", ""Comparison"", ""ValueType"", ""FirstValue"", ""SecondValue"", ""IsRelativeDate"", ""IsEnabled"", ""IsDescending"")" & vbCrLf
@@ -2753,6 +2748,9 @@ Private Sub SourceDataEngine053(ByRef text As String)
     text = text & "    Dim table As range, results As New Collection, index As Long" & vbCrLf
     text = text & "    Dim seen As Object, profileId As String, recordType As String, displayName As String" & vbCrLf
     text = text & "    Set seen = CreateObject(""Scripting.Dictionary"")" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine054(ByRef text As String)
     text = text & "    seen.CompareMode = vbTextCompare" & vbCrLf
     text = text & "    Set table = ExtractStorage(host, False)" & vbCrLf
     text = text & "    If table Is Nothing Then Set ExtractProfileNames = results: Exit Function" & vbCrLf
@@ -2760,9 +2758,6 @@ Private Sub SourceDataEngine053(ByRef text As String)
     text = text & "    values = table.Value2: Set columns = ProfileColumns(table)" & vbCrLf
     text = text & "    For index = 1 To table.rows.count - 1" & vbCrLf
     text = text & "        If ExtractIsBlank(values(index + 1, columns(""ProfileId""))) Then GoTo NextRow" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine054(ByRef text As String)
     text = text & "        profileId = ProfileValue(values, columns, index, ""ProfileId"")" & vbCrLf
     text = text & "        recordType = ProfileValue(values, columns, index, ""RecordType"")" & vbCrLf
     text = text & "        If recordType = ""1"" Then" & vbCrLf
@@ -2801,6 +2796,9 @@ Private Sub SourceDataEngine054(ByRef text As String)
     text = text & "                        profile(""Name"") = ProfileValue(values, columns, index, ""ProfileName"")" & vbCrLf
     text = text & "                        profile(""MatchAny"") = (ProfileValue(values, columns, index, ""MatchAny"") = ""1"")" & vbCrLf
     text = text & "                    Case ""2"", ""3""" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine055(ByRef text As String)
     text = text & "                        If Not IsNumeric(ProfileValue(values, columns, index, ""Sequence"")) Then Err.Raise 5, ""ExtractLoadProfile"", ""Invalid saved sequence.""" & vbCrLf
     text = text & "                        sequence = CLng(ProfileValue(values, columns, index, ""Sequence""))" & vbCrLf
     text = text & "                        If sequence < 1 Then Err.Raise 5, ""ExtractLoadProfile"", ""Invalid saved sequence.""" & vbCrLf
@@ -2808,9 +2806,6 @@ Private Sub SourceDataEngine054(ByRef text As String)
     text = text & "                            If orderedConditions.Exists(CStr(sequence)) Then Err.Raise 5, ""ExtractLoadProfile"", ""Duplicate condition sequence.""" & vbCrLf
     text = text & "                            Set item = ExtractMakeCondition(ProfileValue(values, columns, index, ""FieldKey""), ProfileValue(values, columns, index, ""Comparison""), ProfileValue(values, columns, index, ""ValueType""), ProfileValue(values, columns, index, ""FirstValue""), ProfileValue(values, columns, index, ""SecondValue""), ProfileValue(values, columns, index, ""IsRelativeDate"") = ""1"", ProfileValue(values, columns, index, ""IsEnabled"") = ""1"")" & vbCrLf
     text = text & "                            orderedConditions.Add CStr(sequence), item" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine055(ByRef text As String)
     text = text & "                        Else" & vbCrLf
     text = text & "                            If orderedSorts.Exists(CStr(sequence)) Then Err.Raise 5, ""ExtractLoadProfile"", ""Duplicate sort sequence.""" & vbCrLf
     text = text & "                            Set item = ExtractMakeSort(ProfileValue(values, columns, index, ""FieldKey""), ProfileValue(values, columns, index, ""ValueType""), ProfileValue(values, columns, index, ""IsDescending"") = ""1"")" & vbCrLf
@@ -2849,6 +2844,9 @@ Private Sub SourceDataEngine055(ByRef text As String)
     text = text & "    id = Trim$(CStr(profile(""Id"")))" & vbCrLf
     text = text & "    If Len(id) = 0 Then Err.Raise 5, ""ExtractSaveProfile"", ""ID is required.""" & vbCrLf
     text = text & "    matchAny = CBool(profile(""MatchAny""))" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine056(ByRef text As String)
     text = text & "    Set conditions = profile(""Conditions"")" & vbCrLf
     text = text & "    Set sorts = profile(""Sorts"")" & vbCrLf
     text = text & "    ExtractValidate data, map, conditions, sorts, Date, date1904" & vbCrLf
@@ -2856,9 +2854,6 @@ Private Sub SourceDataEngine055(ByRef text As String)
     text = text & "    Dim values As Variant, columns As Object" & vbCrLf
     text = text & "    values = table.Value2: Set columns = ProfileColumns(table)" & vbCrLf
     text = text & "    If table.rows.count > 1 Then" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine056(ByRef text As String)
     text = text & "        For index = 1 To table.rows.count - 1" & vbCrLf
     text = text & "            If Not ExtractIsBlank(values(index + 1, columns(""ProfileId""))) Then" & vbCrLf
     text = text & "            If ProfileValue(values, columns, index, ""RecordType"") = ""1"" Then" & vbCrLf
@@ -2897,6 +2892,9 @@ Private Sub SourceDataEngine056(ByRef text As String)
     text = text & "    Set sheet = storage.Worksheet" & vbCrLf
     text = text & "    Set host = sheet.parent" & vbCrLf
     text = text & "    If sheet.ProtectContents Then RaiseEngine ""Storage sheet protected.""" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine057(ByRef text As String)
     text = text & "    If sheet.ListObjects.count > 0 Then RaiseEngine ""旧形式の抽出設定表です。既存フィルターを保護するため、この表は読み込み専用です。""" & vbCrLf
     text = text & "    Set columns = ProfileColumns(storage)" & vbCrLf
     text = text & "    values = storage.Value2" & vbCrLf
@@ -2904,9 +2902,6 @@ Private Sub SourceDataEngine056(ByRef text As String)
     text = text & "    oldRows = storage.rows.count - 1" & vbCrLf
     text = text & "    For row = 1 To oldRows" & vbCrLf
     text = text & "        If StrComp(CStr(values(row + 1, columns(""ProfileId""))), targetId, vbTextCompare) = 0 Then" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine057(ByRef text As String)
     text = text & "            If insertAt = 0 Then insertAt = allRows.count + 1" & vbCrLf
     text = text & "        Else" & vbCrLf
     text = text & "            ReDim current(1 To width)" & vbCrLf
@@ -2945,6 +2940,9 @@ Private Sub SourceDataEngine057(ByRef text As String)
     text = text & "    On Error GoTo Failed" & vbCrLf
     text = text & "    Application.EnableEvents = False" & vbCrLf
     text = text & "    WriteFilteredArray target, output" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine058(ByRef text As String)
     text = text & "    Application.EnableEvents = previousEvents" & vbCrLf
     text = text & "    If persist Then" & vbCrLf
     text = text & "        host.Save" & vbCrLf
@@ -2952,9 +2950,6 @@ Private Sub SourceDataEngine057(ByRef text As String)
     text = text & "    End If" & vbCrLf
     text = text & "    Exit Sub" & vbCrLf
     text = text & "Failed:" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine058(ByRef text As String)
     text = text & "    message = Err.Description" & vbCrLf
     text = text & "    On Error Resume Next" & vbCrLf
     text = text & "    Application.EnableEvents = False" & vbCrLf
@@ -2993,6 +2988,9 @@ Private Sub SourceDataEngine058(ByRef text As String)
     text = text & "    ExtractNewId = Format$(Now, ""yyyymmddhhnnss"") & ""-"" & Format$(sequence, ""000000"") & ""-"" & Format$(CLng(Rnd() * 1000000000#), ""000000000"")" & vbCrLf
     text = text & "End Function" & vbCrLf
     text = text & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine059(ByRef text As String)
     text = text & "Private Sub RestoreExtraColumns(ByRef output As Variant, ByVal outputRow As Long, ByRef headers As Variant, ByVal columns As Object, _" & vbCrLf
     text = text & "                                ByVal original As Variant, ByVal record As Variant, ByVal profileId As String, ByVal oldCount As Long)" & vbCrLf
     text = text & "    Dim row As Long, col As Long" & vbCrLf
@@ -3000,9 +2998,6 @@ Private Sub SourceDataEngine058(ByRef text As String)
     text = text & "        If StrComp(CStr(original(row, columns(""ProfileId""))), profileId, vbTextCompare) = 0 Then" & vbCrLf
     text = text & "            If CStr(original(row, columns(""RecordType""))) = CStr(record(1)) And CStr(original(row, columns(""Sequence""))) = CStr(record(2)) Then" & vbCrLf
     text = text & "                For col = 1 To UBound(headers, 2)" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine059(ByRef text As String)
     text = text & "                    If Not IsStandardProfileColumn(CStr(headers(1, col))) Then output(outputRow, col) = original(row, col)" & vbCrLf
     text = text & "                Next col" & vbCrLf
     text = text & "                Exit Sub" & vbCrLf
@@ -3041,6 +3036,9 @@ Private Sub SourceDataEngine059(ByRef text As String)
     text = text & vbCrLf
     text = text & "Public Function IsUniqueLedgerTarget(ByVal index As Object, ByVal key As String) As Boolean" & vbCrLf
     text = text & "    IsUniqueLedgerTarget = (KeyRecordCount(index, key) = 1)" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine060(ByRef text As String)
     text = text & "End Function" & vbCrLf
     text = text & vbCrLf
     text = text & "Public Function RecoveryIndexAddress() As String" & vbCrLf
@@ -3048,9 +3046,6 @@ Private Sub SourceDataEngine059(ByRef text As String)
     text = text & "    folder = Trim$(CStr(ThisWorkbook.Worksheets(""Operations"").range(""B8"").Value2))" & vbCrLf
     text = text & "    If Len(folder) = 0 Then Exit Function" & vbCrLf
     text = text & "    If LCase$(left$(folder, 8)) = ""https://"" Then" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine060(ByRef text As String)
     text = text & "        If Right$(folder, 1) <> ""/"" Then folder = folder & ""/""" & vbCrLf
     text = text & "        RecoveryIndexAddress = folder & ""LedgerRecovery.xlsx""" & vbCrLf
     text = text & "    Else" & vbCrLf
@@ -3089,6 +3084,9 @@ Private Sub SourceDataEngine060(ByRef text As String)
     text = text & "        Set definition = addresses(fileId)" & vbCrLf
     text = text & "        If definition(""Role"") = ""Master"" Or definition(""Role"") = ""Branch"" Then" & vbCrLf
     text = text & "            If LCase$(left$(CStr(definition(""Address"")), 8)) = ""https://"" Then" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine061(ByRef text As String)
     text = text & "                If LCase$(left$(indexPath, 8)) <> ""https://"" Then RaiseEngine ""SharePointの復旧先HTTPS URLをOperationsに設定してください。""" & vbCrLf
     text = text & "            End If" & vbCrLf
     text = text & "        End If" & vbCrLf
@@ -3096,9 +3094,6 @@ Private Sub SourceDataEngine060(ByRef text As String)
     text = text & "    If LCase$(left$(indexPath, 8)) = ""https://"" Then" & vbCrLf
     text = text & "        folder = left$(indexPath, InStrRev(indexPath, ""/""))" & vbCrLf
     text = text & "        If StrComp(left$(journalPath, Len(folder)), folder, vbTextCompare) <> 0 Then RaiseEngine ""復旧ジャーナルは指定されたSharePoint復旧フォルダに保存してください。""" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine061(ByRef text As String)
     text = text & "    End If" & vbCrLf
     text = text & "End Sub" & vbCrLf
     text = text & vbCrLf
@@ -3137,6 +3132,9 @@ Private Sub SourceDataEngine061(ByRef text As String)
     text = text & "    Dim cut As Long" & vbCrLf
     text = text & "    cut = InStrRev(Replace(journalPath, ""\"", ""/""), ""/"")" & vbCrLf
     text = text & "    RecoveryTransactionId = Mid$(journalPath, cut + 1)" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine062(ByRef text As String)
     text = text & "End Function" & vbCrLf
     text = text & vbCrLf
     text = text & "Private Function ReadRegisteredJournalStatus(ByVal journalPath As String) As String" & vbCrLf
@@ -3144,9 +3142,6 @@ Private Sub SourceDataEngine061(ByRef text As String)
     text = text & "    On Error GoTo Failed" & vbCrLf
     text = text & "    Set book = OpenDedicatedBook(journalPath, True)" & vbCrLf
     text = text & "    If book.Worksheets.count <> 1 Then RaiseEngine ""復旧ジャーナルのシート数が不正です。""" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine062(ByRef text As String)
     text = text & "    Set sheet = book.Worksheets(1)" & vbCrLf
     text = text & "    If CStr(sheet.range(""A1"").Value2) <> JOURNAL_VERSION Then RaiseEngine ""復旧ジャーナルの形式が不正です。""" & vbCrLf
     text = text & "    If Not IsNumeric(sheet.range(""H1"").Value2) Then RaiseEngine ""復旧ジャーナルに転記計画がありません。""" & vbCrLf
@@ -3185,6 +3180,9 @@ Private Sub SourceDataEngine062(ByRef text As String)
     text = text & "    previous = ReadRecoveryIndex(book)" & vbCrLf
     text = text & "    If clear Then" & vbCrLf
     text = text & "        If StrComp(previous, journalPath, vbTextCompare) <> 0 Then RaiseEngine ""完了した処理と復旧管理ファイルの処理IDが一致しません。""" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine063(ByRef text As String)
     text = text & "        If ReadRegisteredJournalStatus(journalPath) <> ""COMPLETE"" Then RaiseEngine ""復旧ジャーナルの完了を確認できません。""" & vbCrLf
     text = text & "    ElseIf Len(previous) > 0 Then" & vbCrLf
     text = text & "        If ReadRegisteredJournalStatus(previous) <> ""COMPLETE"" Then RaiseEngine ""別の未完了処理が登録されています。""" & vbCrLf
@@ -3192,9 +3190,6 @@ Private Sub SourceDataEngine062(ByRef text As String)
     text = text & "    Set sheet = book.Worksheets(1)" & vbCrLf
     text = text & "    If clear Then" & vbCrLf
     text = text & "        sheet.range(""B1"").Value2 = ""CLEAR""" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine063(ByRef text As String)
     text = text & "        sheet.range(""C1:D1"").ClearContents" & vbCrLf
     text = text & "    Else" & vbCrLf
     text = text & "        sheet.range(""B1"").Value2 = ""PENDING""" & vbCrLf
@@ -3233,6 +3228,9 @@ Private Sub SourceDataEngine063(ByRef text As String)
     text = text & "        book.Close False" & vbCrLf
     text = text & "    End If" & vbCrLf
     text = text & "    On Error GoTo 0" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine064(ByRef text As String)
     text = text & "    Err.Raise 5, ""WriteRecoveryIndex"", ""復旧情報の確定に失敗しました。"" & vbCrLf & indexPath & vbCrLf & message" & vbCrLf
     text = text & "End Sub" & vbCrLf
     text = text & vbCrLf
@@ -3240,9 +3238,6 @@ Private Sub SourceDataEngine063(ByRef text As String)
     text = text & "    Dim result As Object, field As Object, copy As Object, fieldId As Variant, propertyName As Variant" & vbCrLf
     text = text & "    If Not fields.Exists(""RecordNumber"") Then RaiseEngine ""Fields: RecordNumber is missing.""" & vbCrLf
     text = text & "    Set result = NewLedgerRecord()" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine064(ByRef text As String)
     text = text & "    For Each fieldId In fields.keys" & vbCrLf
     text = text & "        Set field = fields(fieldId): Set copy = NewLedgerRecord()" & vbCrLf
     text = text & "        For Each propertyName In field.keys" & vbCrLf
@@ -3281,6 +3276,9 @@ Private Sub SourceDataEngine064(ByRef text As String)
     text = text & "        flag = part.HasSpill" & vbCrLf
     text = text & "        If IsNull(flag) Then RaiseEngine ""Dynamic array formulas require a separate adapter.""" & vbCrLf
     text = text & "        If CBool(flag) Or part.HasArray Then RaiseEngine ""Array formulas require a separate adapter.""" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine065(ByRef text As String)
     text = text & "        For row = part.row - target.row + 1 To part.row - target.row + part.rows.count" & vbCrLf
     text = text & "            For column = part.column - target.column + 1 To part.column - target.column + part.columns.count" & vbCrLf
     text = text & "                mask(row, column) = True" & vbCrLf
@@ -3288,9 +3286,6 @@ Private Sub SourceDataEngine064(ByRef text As String)
     text = text & "        Next row" & vbCrLf
     text = text & "    Next part" & vbCrLf
     text = text & "End Sub" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine065(ByRef text As String)
     text = text & vbCrLf
     text = text & "Private Sub MarkMergedCells(ByVal target As range, ByVal part As range, ByRef mask() As Boolean)" & vbCrLf
     text = text & "    Dim flag As Variant, row As Long, column As Long, half As Long" & vbCrLf
@@ -3329,6 +3324,9 @@ Private Sub SourceDataEngine065(ByRef text As String)
     text = text & "    End If" & vbCrLf
     text = text & "    Set probe = sheet.Cells(target.row, probeColumn).Resize(count)" & vbCrLf
     text = text & "    On Error Resume Next" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine066(ByRef text As String)
     text = text & "    Set visible = probe.SpecialCells(xlCellTypeVisible)" & vbCrLf
     text = text & "    On Error GoTo 0" & vbCrLf
     text = text & "    If visible Is Nothing Then" & vbCrLf
@@ -3336,9 +3334,6 @@ Private Sub SourceDataEngine065(ByRef text As String)
     text = text & "        Exit Sub" & vbCrLf
     text = text & "    End If" & vbCrLf
     text = text & "    Set visible = Application.Intersect(probe, visible)" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine066(ByRef text As String)
     text = text & "    If visible.rows.count = count And visible.Areas.count = 1 Then" & vbCrLf
     text = text & "        WriteFilteredRows target, values, asFormulas, 1, count" & vbCrLf
     text = text & "        Exit Sub" & vbCrLf
@@ -3377,6 +3372,9 @@ Private Sub SourceDataEngine066(ByRef text As String)
     text = text & "        ReDim partial(1 To rowCount, 1 To width)" & vbCrLf
     text = text & "        For row = 1 To rowCount" & vbCrLf
     text = text & "            For col = 1 To width" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine067(ByRef text As String)
     text = text & "                partial(row, col) = values(first + row - 1, col)" & vbCrLf
     text = text & "            Next col" & vbCrLf
     text = text & "        Next row" & vbCrLf
@@ -3384,9 +3382,6 @@ Private Sub SourceDataEngine066(ByRef text As String)
     text = text & "            area.Formula2 = partial" & vbCrLf
     text = text & "        Else" & vbCrLf
     text = text & "            area.Value2 = partial" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine067(ByRef text As String)
     text = text & "        End If" & vbCrLf
     text = text & "    End If" & vbCrLf
     text = text & "End Sub" & vbCrLf
@@ -3425,6 +3420,9 @@ Private Sub SourceDataEngine067(ByRef text As String)
     text = text & vbCrLf
     text = text & "Private Function IsBackupPartName(ByVal name As String) As Boolean" & vbCrLf
     text = text & "    IsBackupPartName = (name Like ""B########"" Or name Like ""B########_####"")" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine068(ByRef text As String)
     text = text & "End Function" & vbCrLf
     text = text & vbCrLf
     text = text & "Private Sub StoreBackupPart(ByVal archive As Workbook, ByVal day As Date, ByVal records As Collection, ByRef part As Long, ByVal digests As Collection)" & vbCrLf
@@ -3432,9 +3430,6 @@ Private Sub SourceDataEngine067(ByRef text As String)
     text = text & "    part = part + 1" & vbCrLf
     text = text & "    If part > 9999 Then RaiseEngine ""Too many backup parts.""" & vbCrLf
     text = text & "    data = SnapshotArray(records, day)" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine068(ByRef text As String)
     text = text & "    data(1, 1) = SPLIT_SNAPSHOT_SCHEMA" & vbCrLf
     text = text & "    data(1, 6) = part" & vbCrLf
     text = text & "    Set sheet = archive.Worksheets.Add(after:=archive.Worksheets(archive.Worksheets.Count))" & vbCrLf
@@ -3473,6 +3468,9 @@ Private Sub SourceDataEngine068(ByRef text As String)
     text = text & "    Next sheet" & vbCrLf
     text = text & "    If found <> count Then RaiseEngine ""Backup part count differs.""" & vbCrLf
     text = text & "End Sub" & vbCrLf
+End Sub
+
+Private Sub SourceDataEngine069(ByRef text As String)
     text = text & vbCrLf
     text = text & "Private Function ReadBackupDay(ByVal archive As Workbook, ByVal day As Date, ByVal fileId As String) As Variant" & vbCrLf
     text = text & "    Dim part As Long, count As Long, sheet As Worksheet, data As Variant, row As Long, col As Long" & vbCrLf
@@ -3480,9 +3478,6 @@ Private Sub SourceDataEngine068(ByRef text As String)
     text = text & "    ValidateBackupDay archive, day" & vbCrLf
     text = text & "    count = BackupPartCount(archive, day)" & vbCrLf
     text = text & "    For part = 1 To count" & vbCrLf
-End Sub
-
-Private Sub SourceDataEngine069(ByRef text As String)
     text = text & "        Set sheet = archive.Worksheets(BackupPartName(day, part))" & vbCrLf
     text = text & "        ' New parts contain one file only. Legacy snapshots may contain several files." & vbCrLf
     text = text & "        If Len(fileId) = 0 Or IsEmpty(sheet.Range(""F1"").Value2) Or CStr(sheet.Range(""B3"").Value2) = ""S"" & fileId Then" & vbCrLf
@@ -6323,25 +6318,19 @@ Private Sub SourceUserForm1029(ByRef text As String)
     text = text & "    Set detailPageView = mainPages.pages(1)" & vbCrLf
     text = text & "    Set extractPageView = mainPages.pages(2)" & vbCrLf
     text = text & vbCrLf
-    text = text & "    For Each item In Array( _" & vbCrLf
+    text = text & "    BindControlMap searchPageView, Array( _" & vbCrLf
     text = text & "        Array(""cmdSearch"", ""Search""), Array(""cmdSearchPrevious"", ""SearchPrevious""), _" & vbCrLf
     text = text & "        Array(""cmdSearchNext"", ""SearchNext""), Array(""txtSearchName"", ""SearchName""))" & vbCrLf
-    text = text & "        BindUnifiedControl searchPageView.Controls(item(0)), CStr(item(1))" & vbCrLf
-    text = text & "    Next" & vbCrLf
-    text = text & "    For Each item In Array( _" & vbCrLf
+    text = text & "    BindControlMap detailPageView, Array( _" & vbCrLf
     text = text & "        Array(""cmdPreviousCase"", ""PreviousCase""), Array(""cmdNextCase"", ""NextCase""), _" & vbCrLf
+    text = text & "        Array(""cmdRelatedPrevious"", ""RelatedPrevious""), Array(""cmdRelatedNext"", ""RelatedNext""), _" & vbCrLf
+    text = text & "        Array(""cmdOpenSource"", ""OpenSource""), Array(""cmdUpdate"", ""Update""))" & vbCrLf
 End Sub
 
 Private Sub SourceUserForm1030(ByRef text As String)
-    text = text & "        Array(""cmdRelatedPrevious"", ""RelatedPrevious""), Array(""cmdRelatedNext"", ""RelatedNext""), _" & vbCrLf
-    text = text & "        Array(""cmdOpenSource"", ""OpenSource""), Array(""cmdUpdate"", ""Update""))" & vbCrLf
-    text = text & "        BindUnifiedControl detailPageView.Controls(item(0)), CStr(item(1))" & vbCrLf
-    text = text & "    Next" & vbCrLf
-    text = text & "    For Each item In Array( _" & vbCrLf
+    text = text & "    BindControlMap extractPageView, Array( _" & vbCrLf
     text = text & "        Array(""btnClear"", ""ExtractClear""), Array(""btnDelete"", ""ExtractDelete""), _" & vbCrLf
     text = text & "        Array(""btnSave"", ""ExtractSave""), Array(""btnSaveAs"", ""ExtractSaveAs""), Array(""btnRun"", ""ExtractRun""))" & vbCrLf
-    text = text & "        BindUnifiedControl extractPageView.Controls(item(0)), CStr(item(1))" & vbCrLf
-    text = text & "    Next" & vbCrLf
     text = text & "    For Each item In Array( _" & vbCrLf
     text = text & "        Array(""CommonNumber"", ""txtCommonNumber""), Array(""OfficeName"", ""txtOffice""), _" & vbCrLf
     text = text & "        Array(""PersonName"", ""txtPersonName""), Array(""PhoneNumber"", ""txtPhoneNumber""), _" & vbCrLf
@@ -6377,10 +6366,17 @@ Private Sub SourceUserForm1030(ByRef text As String)
     text = text & "    RefreshUnifiedSearch" & vbCrLf
     text = text & "End Sub" & vbCrLf
     text = text & vbCrLf
-    text = text & "Private Function EditorCaption(ByVal key As String) As String" & vbCrLf
+    text = text & "Private Sub BindControlMap(ByVal parent As Object, ByVal mapping As Variant)" & vbCrLf
+    text = text & "    Dim item As Variant" & vbCrLf
+    text = text & "    For Each item In mapping" & vbCrLf
+    text = text & "        BindUnifiedControl parent.Controls(item(0)), CStr(item(1))" & vbCrLf
+    text = text & "    Next item" & vbCrLf
+    text = text & "End Sub" & vbCrLf
+    text = text & vbCrLf
 End Sub
 
 Private Sub SourceUserForm1031(ByRef text As String)
+    text = text & "Private Function EditorCaption(ByVal key As String) As String" & vbCrLf
     text = text & "    If fields.Exists(key) Then" & vbCrLf
     text = text & "        EditorCaption = CStr(fields(key)(""Header""))" & vbCrLf
     text = text & "    Else" & vbCrLf
@@ -6425,10 +6421,10 @@ Private Sub SourceUserForm1031(ByRef text As String)
     text = text & "    Set noDateChoice = Nothing" & vbCrLf
     text = text & "    Set searchBand = Nothing: Set searchText = Nothing: Set searchIcon = Nothing" & vbCrLf
     text = text & "    Set extractBand = Nothing: Set extractText = Nothing: Set extractIcon = Nothing" & vbCrLf
-    text = text & "    ReleaseUnifiedExtraction" & vbCrLf
 End Sub
 
 Private Sub SourceUserForm1032(ByRef text As String)
+    text = text & "    ReleaseUnifiedExtraction" & vbCrLf
     text = text & "End Sub" & vbCrLf
     text = text & vbCrLf
     text = text & "Private Sub RefreshUnifiedSearch()" & vbCrLf
@@ -6473,10 +6469,10 @@ Private Sub SourceUserForm1032(ByRef text As String)
     text = text & "    Dim showProgress As Boolean" & vbCrLf
     text = text & "    If isClosing Or actionInProgress Then Exit Sub" & vbCrLf
     text = text & "    On Error GoTo Failed" & vbCrLf
-    text = text & "    If action = ""Mode"" Then" & vbCrLf
 End Sub
 
 Private Sub SourceUserForm1033(ByRef text As String)
+    text = text & "    If action = ""Mode"" Then" & vbCrLf
     text = text & "        cmdMode_Click" & vbCrLf
     text = text & "        Exit Sub" & vbCrLf
     text = text & "    End If" & vbCrLf
@@ -6496,10 +6492,34 @@ Private Sub SourceUserForm1033(ByRef text As String)
     text = text & "        mainPages.value = 0" & vbCrLf
     text = text & "    End If" & vbCrLf
     text = text & "    If showProgress Then SetOperationProgress 1, ""処理中...""" & vbCrLf
+    text = text & "    DispatchUnifiedAction action" & vbCrLf
+    text = text & "    If showProgress Then SetOperationProgress 3, ""表示を更新しています...""" & vbCrLf
+    text = text & "    RefreshUnifiedSearch" & vbCrLf
+    text = text & "    If mainPages.value = 1 Then RefreshUnifiedDetail" & vbCrLf
+    text = text & "    Me.Controls(""lblUnifiedStatus"").caption = Replace(noticeText, vbCrLf, "" "")" & vbCrLf
+    text = text & "    UpdateModeLabel" & vbCrLf
+    text = text & "    If action = ""Reload"" Then" & vbCrLf
+    text = text & "        OfferPendingRecovery" & vbCrLf
+    text = text & "    ElseIf action = ""Weekly"" Or action = ""Update"" Or action = ""New"" Then" & vbCrLf
+    text = text & "        If Len(recentJournalPath) > 0 Then OfferPendingRecovery" & vbCrLf
+    text = text & "    End If" & vbCrLf
+    text = text & "Cleanup:" & vbCrLf
+    text = text & "    actionInProgress = False" & vbCrLf
+    text = text & "    If showProgress Then SetOperationProgress 0, vbNullString" & vbCrLf
+    text = text & "    Exit Sub" & vbCrLf
+    text = text & "Failed:" & vbCrLf
+    text = text & "    MsgBox Err.Description, vbExclamation, ""事案管理簿システム""" & vbCrLf
+    text = text & "    Resume Cleanup" & vbCrLf
+    text = text & "End Sub" & vbCrLf
+    text = text & vbCrLf
+    text = text & "Private Sub DispatchUnifiedAction(ByVal action As String)" & vbCrLf
     text = text & "    Select Case action" & vbCrLf
     text = text & "        Case ""Search"", ""SearchName""" & vbCrLf
     text = text & "            cmdSearch_Click" & vbCrLf
     text = text & "        Case ""SearchPrevious"": cmdSearchPreviousPage_Click" & vbCrLf
+End Sub
+
+Private Sub SourceUserForm1034(ByRef text As String)
     text = text & "        Case ""SearchNext"": cmdSearchNextPage_Click" & vbCrLf
     text = text & "        Case ""New"": cmdNew_Click" & vbCrLf
     text = text & "        Case ""Reload"": cmdReload_Click" & vbCrLf
@@ -6513,26 +6533,6 @@ Private Sub SourceUserForm1033(ByRef text As String)
     text = text & "        Case Else" & vbCrLf
     text = text & "            If left$(action, 7) = ""Extract"" Then HandleUnifiedExtraction mainPages.pages(2), action" & vbCrLf
     text = text & "    End Select" & vbCrLf
-    text = text & "    If showProgress Then SetOperationProgress 3, ""表示を更新しています...""" & vbCrLf
-    text = text & "    RefreshUnifiedSearch" & vbCrLf
-    text = text & "    If mainPages.value = 1 Then RefreshUnifiedDetail" & vbCrLf
-    text = text & "    Me.Controls(""lblUnifiedStatus"").caption = Replace(noticeText, vbCrLf, "" "")" & vbCrLf
-    text = text & "    UpdateModeLabel" & vbCrLf
-    text = text & "    If action = ""Reload"" Then" & vbCrLf
-    text = text & "        OfferPendingRecovery" & vbCrLf
-    text = text & "    ElseIf action = ""Weekly"" Or action = ""Update"" Or action = ""New"" Then" & vbCrLf
-    text = text & "        If Len(recentJournalPath) > 0 Then OfferPendingRecovery" & vbCrLf
-End Sub
-
-Private Sub SourceUserForm1034(ByRef text As String)
-    text = text & "    End If" & vbCrLf
-    text = text & "Cleanup:" & vbCrLf
-    text = text & "    actionInProgress = False" & vbCrLf
-    text = text & "    If showProgress Then SetOperationProgress 0, vbNullString" & vbCrLf
-    text = text & "    Exit Sub" & vbCrLf
-    text = text & "Failed:" & vbCrLf
-    text = text & "    MsgBox Err.Description, vbExclamation, ""事案管理簿システム""" & vbCrLf
-    text = text & "    Resume Cleanup" & vbCrLf
     text = text & "End Sub" & vbCrLf
     text = text & vbCrLf
     text = text & "Private Sub profileResults_Change()" & vbCrLf
@@ -6565,14 +6565,14 @@ Private Sub SourceUserForm1034(ByRef text As String)
     text = text & "        ""PersonName"", ""CommonNumber"", ""PhoneNumber"", ""BranchNumber"", ""TaxType"", ""ApplicationType"", _" & vbCrLf
     text = text & "        ""ApplicationDate"", ""TaxPeriod"", ""SubmissionMethod"", ""ApplicationReason"", ""OfficeHandoverDate"", _" & vbCrLf
     text = text & "        ""WithdrawalReceivedDate"", ""EnforcementDate"", ""ApprovedDate"", ""BusinessCenter"", ""ProcessingDeadline"", _" & vbCrLf
+End Sub
+
+Private Sub SourceUserForm1035(ByRef text As String)
     text = text & "        ""ProcessingCategory"", ""ProcessingGroup"", ""OfficeHandoverReason"", ""ProcessingDate"", ""ElectronicNotice"", _" & vbCrLf
     text = text & "        ""ApprovalNumber"", ""SourceFile"", ""AssignedOfficer"", ""InquiryNumber"", ""ProcessingDepartment"", _" & vbCrLf
     text = text & "        ""MemoOne"", ""MemoTwo"", ""MemoThree"", ""DispatchOne"", ""DispatchTwo"", ""DispatchThree"", ""Remarks"", _" & vbCrLf
     text = text & "        ""Furigana"", ""DraftDate"", ""CompletedDate"", ""Status"")" & vbCrLf
     text = text & "        order.Add CStr(key)" & vbCrLf
-End Sub
-
-Private Sub SourceUserForm1035(ByRef text As String)
     text = text & "        seen.Add CStr(key), True" & vbCrLf
     text = text & "    Next key" & vbCrLf
     text = text & "    For Each key In fields.keys" & vbCrLf
@@ -6613,14 +6613,14 @@ Private Sub SourceUserForm1035(ByRef text As String)
     text = text & "End Sub" & vbCrLf
     text = text & vbCrLf
     text = text & "Private Sub HideLegacyPage()" & vbCrLf
+End Sub
+
+Private Sub SourceUserForm1036(ByRef text As String)
     text = text & "    Dim control As MSForms.Control" & vbCrLf
     text = text & "    For Each control In Me.Controls" & vbCrLf
     text = text & "        If StrComp(control.Name, ""pages"", vbTextCompare) = 0 Then" & vbCrLf
     text = text & "            control.Visible = False" & vbCrLf
     text = text & "            Exit For" & vbCrLf
-End Sub
-
-Private Sub SourceUserForm1036(ByRef text As String)
     text = text & "        End If" & vbCrLf
     text = text & "    Next control" & vbCrLf
     text = text & "End Sub" & vbCrLf
@@ -6667,6 +6667,7 @@ Private Sub SourceClass1(ByRef text As String)
     SourceClass1037 text
     SourceClass1038 text
     SourceClass1039 text
+    SourceClass1040 text
 End Sub
 
 Private Sub SourceClass1000(ByRef text As String)
@@ -6779,6 +6780,45 @@ Private Sub SourceClass1002(ByRef text As String)
     text = text & vbCrLf
     text = text & "    On Error GoTo Failed" & vbCrLf
     text = text & "    Set host = container" & vbCrLf
+    text = text & "    InitializeListState" & vbCrLf
+    text = text & "    CreateListControls" & vbCrLf
+    text = text & "    Render" & vbCrLf
+    text = text & "    Exit Sub" & vbCrLf
+    text = text & "Failed:" & vbCrLf
+    text = text & "    errorNumber = Err.number" & vbCrLf
+    text = text & "    errorSource = Err.Source" & vbCrLf
+    text = text & "    errorDescription = Err.Description" & vbCrLf
+    text = text & "    Dispose" & vbCrLf
+    text = text & "    Err.Raise errorNumber, errorSource, errorDescription" & vbCrLf
+    text = text & "End Sub" & vbCrLf
+    text = text & vbCrLf
+    text = text & "Private Sub CreateListControls()" & vbCrLf
+    text = text & "    host.caption = vbNullString" & vbCrLf
+    text = text & "    host.SpecialEffect = fmSpecialEffectFlat" & vbCrLf
+    text = text & "    host.BorderStyle = fmBorderStyleSingle" & vbCrLf
+    text = text & "    host.BorderColor = RGB(209, 218, 228)" & vbCrLf
+    text = text & "    host.BackColor = RGB(255, 255, 255)" & vbCrLf
+    text = text & "    Set surface = host.Controls.Add(""Forms.Frame.1"", ""ExtendedListBoxSurface"")" & vbCrLf
+    text = text & "    surface.caption = vbNullString" & vbCrLf
+    text = text & "    surface.SpecialEffect = fmSpecialEffectFlat" & vbCrLf
+    text = text & "    surface.BorderStyle = fmBorderStyleNone" & vbCrLf
+    text = text & "    Set vertical = host.Controls.Add(""Forms.ScrollBar.1"", ""ExtendedListBoxVertical"")" & vbCrLf
+    text = text & "    vertical.Orientation = fmOrientationVertical" & vbCrLf
+    text = text & "    Set horizontal = host.Controls.Add(""Forms.ScrollBar.1"", ""ExtendedListBoxHorizontal"")" & vbCrLf
+    text = text & "    horizontal.Orientation = fmOrientationHorizontal" & vbCrLf
+    text = text & "    Set keyboard = surface.Controls.Add(""Forms.TextBox.1"", ""ExtendedListBoxKeyboard"")" & vbCrLf
+    text = text & "    keyboard.Move 0, 0, 1, 1" & vbCrLf
+    text = text & "    keyboard.Locked = True" & vbCrLf
+    text = text & "    keyboard.BorderStyle = fmBorderStyleNone" & vbCrLf
+    text = text & "    keyboard.SpecialEffect = fmSpecialEffectFlat" & vbCrLf
+    text = text & "    keyboard.ZOrder 1" & vbCrLf
+End Sub
+
+Private Sub SourceClass1003(ByRef text As String)
+    text = text & "    keyboard.TabStop = hasTabStop" & vbCrLf
+    text = text & "End Sub" & vbCrLf
+    text = text & vbCrLf
+    text = text & "Private Sub InitializeListState()" & vbCrLf
     text = text & "    Set backgrounds = New Collection" & vbCrLf
     text = text & "    Set labels = New Collection" & vbCrLf
     text = text & "    Set headers = New Collection" & vbCrLf
@@ -6808,37 +6848,6 @@ Private Sub SourceClass1002(ByRef text As String)
     text = text & "    selectedForeColor = vbWhite" & vbCrLf
     text = text & "    lineColor = RGB(217, 226, 236)" & vbCrLf
     text = text & "    rowHeightValue = 23" & vbCrLf
-    text = text & "    host.caption = vbNullString" & vbCrLf
-    text = text & "    host.SpecialEffect = fmSpecialEffectFlat" & vbCrLf
-    text = text & "    host.BorderStyle = fmBorderStyleSingle" & vbCrLf
-End Sub
-
-Private Sub SourceClass1003(ByRef text As String)
-    text = text & "    host.BorderColor = RGB(209, 218, 228)" & vbCrLf
-    text = text & "    host.BackColor = RGB(255, 255, 255)" & vbCrLf
-    text = text & "    Set surface = host.Controls.Add(""Forms.Frame.1"", ""ExtendedListBoxSurface"")" & vbCrLf
-    text = text & "    surface.caption = vbNullString" & vbCrLf
-    text = text & "    surface.SpecialEffect = fmSpecialEffectFlat" & vbCrLf
-    text = text & "    surface.BorderStyle = fmBorderStyleNone" & vbCrLf
-    text = text & "    Set vertical = host.Controls.Add(""Forms.ScrollBar.1"", ""ExtendedListBoxVertical"")" & vbCrLf
-    text = text & "    vertical.Orientation = fmOrientationVertical" & vbCrLf
-    text = text & "    Set horizontal = host.Controls.Add(""Forms.ScrollBar.1"", ""ExtendedListBoxHorizontal"")" & vbCrLf
-    text = text & "    horizontal.Orientation = fmOrientationHorizontal" & vbCrLf
-    text = text & "    Set keyboard = surface.Controls.Add(""Forms.TextBox.1"", ""ExtendedListBoxKeyboard"")" & vbCrLf
-    text = text & "    keyboard.Move 0, 0, 1, 1" & vbCrLf
-    text = text & "    keyboard.Locked = True" & vbCrLf
-    text = text & "    keyboard.BorderStyle = fmBorderStyleNone" & vbCrLf
-    text = text & "    keyboard.SpecialEffect = fmSpecialEffectFlat" & vbCrLf
-    text = text & "    keyboard.ZOrder 1" & vbCrLf
-    text = text & "    keyboard.TabStop = hasTabStop" & vbCrLf
-    text = text & "    Render" & vbCrLf
-    text = text & "    Exit Sub" & vbCrLf
-    text = text & "Failed:" & vbCrLf
-    text = text & "    errorNumber = Err.number" & vbCrLf
-    text = text & "    errorSource = Err.Source" & vbCrLf
-    text = text & "    errorDescription = Err.Description" & vbCrLf
-    text = text & "    Dispose" & vbCrLf
-    text = text & "    Err.Raise errorNumber, errorSource, errorDescription" & vbCrLf
     text = text & "End Sub" & vbCrLf
     text = text & vbCrLf
     text = text & "Public Property Get list(Optional ByVal row As Variant, Optional ByVal column As Variant) As Variant" & vbCrLf
@@ -6851,6 +6860,9 @@ Private Sub SourceClass1003(ByRef text As String)
     text = text & "    list = data(CLng(row), CLng(column))" & vbCrLf
     text = text & "End Property" & vbCrLf
     text = text & vbCrLf
+End Sub
+
+Private Sub SourceClass1004(ByRef text As String)
     text = text & "Public Property Let list(Optional ByVal row As Variant, Optional ByVal column As Variant, ByVal values As Variant)" & vbCrLf
     text = text & "    If IsMissing(row) Then" & vbCrLf
     text = text & "        LoadArray values, False" & vbCrLf
@@ -6859,9 +6871,6 @@ Private Sub SourceClass1003(ByRef text As String)
     text = text & "        CheckCell CLng(row), CLng(column)" & vbCrLf
     text = text & "        If IsObject(values) Then Err.Raise 13, ""Class1.List""" & vbCrLf
     text = text & "        data(CLng(row), CLng(column)) = values" & vbCrLf
-End Sub
-
-Private Sub SourceClass1004(ByRef text As String)
     text = text & "        sortColumn = -1" & vbCrLf
     text = text & "        If CLng(row) >= firstRow And CLng(row) < firstRow + pageRows Then Render" & vbCrLf
     text = text & "        If CLng(row) = focusRow Then NotifyChange" & vbCrLf
@@ -6899,6 +6908,9 @@ Private Sub SourceClass1004(ByRef text As String)
     text = text & "        LoadArray values, True" & vbCrLf
     text = text & "    Else" & vbCrLf
     text = text & "        If IsMissing(row) Then row = focusRow" & vbCrLf
+End Sub
+
+Private Sub SourceClass1005(ByRef text As String)
     text = text & "        list(row, columnIndex) = values" & vbCrLf
     text = text & "    End If" & vbCrLf
     text = text & "End Property" & vbCrLf
@@ -6907,9 +6919,6 @@ Private Sub SourceClass1004(ByRef text As String)
     text = text & "    Dim first As Long" & vbCrLf
     text = text & "    Dim second As Long" & vbCrLf
     text = text & "    Dim rows As Long" & vbCrLf
-End Sub
-
-Private Sub SourceClass1005(ByRef text As String)
     text = text & "    Dim fields As Long" & vbCrLf
     text = text & "    Dim row As Long" & vbCrLf
     text = text & "    Dim field As Long" & vbCrLf
@@ -6947,6 +6956,9 @@ Private Sub SourceClass1005(ByRef text As String)
     text = text & "    data = result" & vbCrLf
     text = text & "    rowCount = rows" & vbCrLf
     text = text & "    columnCountValue = fields" & vbCrLf
+End Sub
+
+Private Sub SourceClass1006(ByRef text As String)
     text = text & "    ReDim selectedRows(0 To rows - 1)" & vbCrLf
     text = text & "    ResetPosition" & vbCrLf
     text = text & "    Render" & vbCrLf
@@ -6955,9 +6967,6 @@ Private Sub SourceClass1005(ByRef text As String)
     text = text & vbCrLf
     text = text & "Private Sub ResetPosition()" & vbCrLf
     text = text & "    firstRow = 0" & vbCrLf
-End Sub
-
-Private Sub SourceClass1006(ByRef text As String)
     text = text & "    scrollOffset = 0" & vbCrLf
     text = text & "    focusRow = -1" & vbCrLf
     text = text & "    anchorRow = -1" & vbCrLf
@@ -6995,6 +7004,9 @@ Private Sub SourceClass1006(ByRef text As String)
     text = text & "            For field = 0 To preservedFields - 1" & vbCrLf
     text = text & "                nextData(row, field) = data(row, field)" & vbCrLf
     text = text & "            Next field" & vbCrLf
+End Sub
+
+Private Sub SourceClass1007(ByRef text As String)
     text = text & "        Next row" & vbCrLf
     text = text & "        data = nextData" & vbCrLf
     text = text & "    End If" & vbCrLf
@@ -7003,9 +7015,6 @@ Private Sub SourceClass1006(ByRef text As String)
     text = text & "    Render" & vbCrLf
     text = text & "End Property" & vbCrLf
     text = text & vbCrLf
-End Sub
-
-Private Sub SourceClass1007(ByRef text As String)
     text = text & "Public Sub clear()" & vbCrLf
     text = text & "    Dim hadSelection As Boolean" & vbCrLf
     text = text & "    hadSelection = focusRow >= 0" & vbCrLf
@@ -7043,6 +7052,9 @@ Private Sub SourceClass1007(ByRef text As String)
     text = text & "    Dim hadSelectionChange As Boolean" & vbCrLf
     text = text & vbCrLf
     text = text & "    If isInsert Then" & vbCrLf
+End Sub
+
+Private Sub SourceClass1008(ByRef text As String)
     text = text & "        offset = 1" & vbCrLf
     text = text & "    Else" & vbCrLf
     text = text & "        offset = -1" & vbCrLf
@@ -7051,9 +7063,6 @@ Private Sub SourceClass1007(ByRef text As String)
     text = text & "    nextCount = rowCount + offset" & vbCrLf
     text = text & "    If nextCount = 0 Then" & vbCrLf
     text = text & "        clear" & vbCrLf
-End Sub
-
-Private Sub SourceClass1008(ByRef text As String)
     text = text & "        Exit Sub" & vbCrLf
     text = text & "    End If" & vbCrLf
     text = text & "    ReDim nextData(0 To nextCount - 1, 0 To columnCountValue - 1)" & vbCrLf
@@ -7091,6 +7100,9 @@ Private Sub SourceClass1008(ByRef text As String)
     text = text & "    End If" & vbCrLf
     text = text & "End Function" & vbCrLf
     text = text & vbCrLf
+End Sub
+
+Private Sub SourceClass1009(ByRef text As String)
     text = text & "Public Property Get ListIndex() As Long" & vbCrLf
     text = text & "    ListIndex = focusRow" & vbCrLf
     text = text & "End Property" & vbCrLf
@@ -7099,9 +7111,6 @@ Private Sub SourceClass1008(ByRef text As String)
     text = text & "    If value < -1 Or value >= rowCount Then Err.Raise 381, ""Class1.ListIndex""" & vbCrLf
     text = text & "    If multiMode = fmMultiSelectSingle Or value = -1 Then" & vbCrLf
     text = text & "        SelectOnly value" & vbCrLf
-End Sub
-
-Private Sub SourceClass1009(ByRef text As String)
     text = text & "    Else" & vbCrLf
     text = text & "        focusRow = value" & vbCrLf
     text = text & "        RevealFocus" & vbCrLf
@@ -7139,6 +7148,9 @@ Private Sub SourceClass1009(ByRef text As String)
     text = text & "    Else" & vbCrLf
     text = text & "        For index = 0 To rowCount - 1" & vbCrLf
     text = text & "            If selectedRows(index) <> (index = row) Then hasChanged = True" & vbCrLf
+End Sub
+
+Private Sub SourceClass1010(ByRef text As String)
     text = text & "            selectedRows(index) = False" & vbCrLf
     text = text & "        Next index" & vbCrLf
     text = text & "    End If" & vbCrLf
@@ -7147,9 +7159,6 @@ Private Sub SourceClass1009(ByRef text As String)
     text = text & "    If row >= 0 Then selectedRows(row) = True" & vbCrLf
     text = text & "    RevealFocus" & vbCrLf
     text = text & "    Render" & vbCrLf
-End Sub
-
-Private Sub SourceClass1010(ByRef text As String)
     text = text & "    If hasChanged Then NotifyChange" & vbCrLf
     text = text & "End Sub" & vbCrLf
     text = text & vbCrLf
@@ -7187,6 +7196,9 @@ Private Sub SourceClass1010(ByRef text As String)
     text = text & "End Property" & vbCrLf
     text = text & vbCrLf
     text = text & "Public Property Let BoundColumn(ByVal value As Long)" & vbCrLf
+End Sub
+
+Private Sub SourceClass1011(ByRef text As String)
     text = text & "    If value < 0 Then Err.Raise 380, ""Class1.BoundColumn""" & vbCrLf
     text = text & "    boundField = value" & vbCrLf
     text = text & "End Property" & vbCrLf
@@ -7195,9 +7207,6 @@ Private Sub SourceClass1010(ByRef text As String)
     text = text & "    TextColumn = textField" & vbCrLf
     text = text & "End Property" & vbCrLf
     text = text & vbCrLf
-End Sub
-
-Private Sub SourceClass1011(ByRef text As String)
     text = text & "Public Property Let TextColumn(ByVal value As Long)" & vbCrLf
     text = text & "    If value < -1 Then Err.Raise 380, ""Class1.TextColumn""" & vbCrLf
     text = text & "    textField = value" & vbCrLf
@@ -7235,6 +7244,9 @@ Private Sub SourceClass1011(ByRef text As String)
     text = text & "End Property" & vbCrLf
     text = text & vbCrLf
     text = text & "Public Property Let text(ByVal item As String)" & vbCrLf
+End Sub
+
+Private Sub SourceClass1012(ByRef text As String)
     text = text & "    If DisplayField() = 0 Then" & vbCrLf
     text = text & "        ListIndex = CLng(item)" & vbCrLf
     text = text & "    Else" & vbCrLf
@@ -7243,9 +7255,6 @@ Private Sub SourceClass1011(ByRef text As String)
     text = text & "End Property" & vbCrLf
     text = text & vbCrLf
     text = text & "Private Function DisplayField() As Long" & vbCrLf
-End Sub
-
-Private Sub SourceClass1012(ByRef text As String)
     text = text & "    Dim widths() As Single" & vbCrLf
     text = text & "    Dim field As Long" & vbCrLf
     text = text & "    If textField >= 0 Then" & vbCrLf
@@ -7283,6 +7292,9 @@ Private Sub SourceClass1012(ByRef text As String)
     text = text & "Public Property Let TopIndex(ByVal value As Long)" & vbCrLf
     text = text & "    If value < 0 Or value >= rowCount Then Err.Raise 381, ""Class1.TopIndex""" & vbCrLf
     text = text & "    firstRow = value" & vbCrLf
+End Sub
+
+Private Sub SourceClass1013(ByRef text As String)
     text = text & "    Render" & vbCrLf
     text = text & "End Property" & vbCrLf
     text = text & vbCrLf
@@ -7291,9 +7303,6 @@ Private Sub SourceClass1012(ByRef text As String)
     text = text & "End Property" & vbCrLf
     text = text & vbCrLf
     text = text & "Public Property Let ScrollBars(ByVal value As Long)" & vbCrLf
-End Sub
-
-Private Sub SourceClass1013(ByRef text As String)
     text = text & "    If value < SCROLL_BARS_AUTO Or value > fmScrollBarsBoth Then" & vbCrLf
     text = text & "        Err.Raise 380, ""Class1.ScrollBars""" & vbCrLf
     text = text & "    End If" & vbCrLf
@@ -7331,6 +7340,9 @@ Private Sub SourceClass1013(ByRef text As String)
     text = text & "    Dim fill As Long" & vbCrLf
     text = text & "    Dim hasVertical As Boolean" & vbCrLf
     text = text & "    Dim hasHorizontal As Boolean" & vbCrLf
+End Sub
+
+Private Sub SourceClass1014(ByRef text As String)
     text = text & "    Dim actualRow As Long" & vbCrLf
     text = text & "    Dim cellFill As Long" & vbCrLf
     text = text & "    Dim rowFill As Long" & vbCrLf
@@ -7339,9 +7351,6 @@ Private Sub SourceClass1013(ByRef text As String)
     text = text & "    If host Is Nothing Then Exit Sub" & vbCrLf
     text = text & "    If isRendering Or updateDepth > 0 Then Exit Sub" & vbCrLf
     text = text & "    isRendering = True" & vbCrLf
-End Sub
-
-Private Sub SourceClass1014(ByRef text As String)
     text = text & "    On Error GoTo Failed" & vbCrLf
     text = text & "    fontNameValue = typeface.name" & vbCrLf
     text = text & "    fontSizeValue = typeface.size" & vbCrLf
@@ -7353,19 +7362,7 @@ Private Sub SourceClass1014(ByRef text As String)
     text = text & "    firstRow = MinLong(firstRow, lastTopRow)" & vbCrLf
     text = text & "    maxOffset = CLng(MaxSingle(0, -Int(surfaceWidth - totalWidth)))" & vbCrLf
     text = text & "    scrollOffset = MinLong(scrollOffset, maxOffset)" & vbCrLf
-    text = text & "    surface.Move 0, 0, surfaceWidth, surfaceHeight" & vbCrLf
-    text = text & "    surface.BackColor = host.BackColor" & vbCrLf
-    text = text & "    keyboard.BackColor = surface.BackColor" & vbCrLf
-    text = text & "    vertical.visible = hasVertical" & vbCrLf
-    text = text & "    horizontal.visible = hasHorizontal" & vbCrLf
-    text = text & "    If vertical.visible Then" & vbCrLf
-    text = text & "        vertical.Move surfaceWidth, 0, SCROLL_WIDTH, surfaceHeight" & vbCrLf
-    text = text & "        ConfigureScroll vertical, firstRow, lastTopRow, pageRows" & vbCrLf
-    text = text & "    End If" & vbCrLf
-    text = text & "    If horizontal.visible Then" & vbCrLf
-    text = text & "        horizontal.Move 0, surfaceHeight, surfaceWidth, SCROLL_WIDTH" & vbCrLf
-    text = text & "        ConfigureScroll horizontal, scrollOffset, maxOffset, CLng(surfaceWidth)" & vbCrLf
-    text = text & "    End If" & vbCrLf
+    text = text & "    LayoutScrollSurface surfaceWidth, surfaceHeight, hasVertical, hasHorizontal" & vbCrLf
     text = text & vbCrLf
     text = text & "    layoutWidths = widths" & vbCrLf
     text = text & "    If hasIntegralHeight Then" & vbCrLf
@@ -7387,13 +7384,13 @@ Private Sub SourceClass1014(ByRef text As String)
     text = text & "        headerSlot = 1" & vbCrLf
     text = text & "    End If" & vbCrLf
     text = text & vbCrLf
-End Sub
-
-Private Sub SourceClass1015(ByRef text As String)
     text = text & "    For row = 0 To visibleRows - 1" & vbCrLf
     text = text & "        actualRow = firstRow + row" & vbCrLf
     text = text & "        rowTop = headingHeight + row * rowHeightValue" & vbCrLf
     text = text & "        fill = host.BackColor" & vbCrLf
+End Sub
+
+Private Sub SourceClass1015(ByRef text As String)
     text = text & "        ink = bodyForeColor" & vbCrLf
     text = text & "        If Not isSurfaceTest Then" & vbCrLf
     text = text & "            If actualRow Mod 2 = 1 Then fill = stripeColor" & vbCrLf
@@ -7435,13 +7432,13 @@ Private Sub SourceClass1015(ByRef text As String)
     text = text & "                            overlay.label.BackColor = cellFill" & vbCrLf
     text = text & "                            overlay.label.visible = True" & vbCrLf
     text = text & "                            overlay.label.ZOrder 0" & vbCrLf
-End Sub
-
-Private Sub SourceClass1016(ByRef text As String)
     text = text & "                        End If" & vbCrLf
     text = text & "                    End If" & vbCrLf
     text = text & "                End If" & vbCrLf
     text = text & "                PaintText cell, DisplayText(data(actualRow, columnIndex)), ink, leftEdge, rightEdge, rowTop, rowHeightValue, isBold" & vbCrLf
+End Sub
+
+Private Sub SourceClass1016(ByRef text As String)
     text = text & "                If fillSlot > 0 Then cell.label.ZOrder 0" & vbCrLf
     text = text & "            End If" & vbCrLf
     text = text & "            leftEdge = rightEdge" & vbCrLf
@@ -7483,15 +7480,31 @@ Private Sub SourceClass1016(ByRef text As String)
     text = text & "    HideUnused labels, slot" & vbCrLf
     text = text & "    HideUnused headers, headerSlot" & vbCrLf
     text = text & "    HideUnused grid, gridSlot" & vbCrLf
-End Sub
-
-Private Sub SourceClass1017(ByRef text As String)
     text = text & "    HideUnused cellFills, fillSlot" & vbCrLf
     text = text & "    isRendering = False" & vbCrLf
     text = text & "    Exit Sub" & vbCrLf
     text = text & "Failed:" & vbCrLf
+End Sub
+
+Private Sub SourceClass1017(ByRef text As String)
     text = text & "    isRendering = False" & vbCrLf
     text = text & "    Err.Raise Err.number, Err.Source, Err.Description" & vbCrLf
+    text = text & "End Sub" & vbCrLf
+    text = text & vbCrLf
+    text = text & "Private Sub LayoutScrollSurface(ByVal surfaceWidth As Single, ByVal surfaceHeight As Single, ByVal hasVertical As Boolean, ByVal hasHorizontal As Boolean)" & vbCrLf
+    text = text & "    surface.Move 0, 0, surfaceWidth, surfaceHeight" & vbCrLf
+    text = text & "    surface.BackColor = host.BackColor" & vbCrLf
+    text = text & "    keyboard.BackColor = surface.BackColor" & vbCrLf
+    text = text & "    vertical.visible = hasVertical" & vbCrLf
+    text = text & "    horizontal.visible = hasHorizontal" & vbCrLf
+    text = text & "    If vertical.visible Then" & vbCrLf
+    text = text & "        vertical.Move surfaceWidth, 0, SCROLL_WIDTH, surfaceHeight" & vbCrLf
+    text = text & "        ConfigureScroll vertical, firstRow, lastTopRow, pageRows" & vbCrLf
+    text = text & "    End If" & vbCrLf
+    text = text & "    If horizontal.visible Then" & vbCrLf
+    text = text & "        horizontal.Move 0, surfaceHeight, surfaceWidth, SCROLL_WIDTH" & vbCrLf
+    text = text & "        ConfigureScroll horizontal, scrollOffset, maxOffset, CLng(surfaceWidth)" & vbCrLf
+    text = text & "    End If" & vbCrLf
     text = text & "End Sub" & vbCrLf
     text = text & vbCrLf
     text = text & "Private Sub MeasureViewport(ByVal headingHeight As Single, ByRef width As Single, ByRef height As Single, ByRef widths() As Single, ByRef totalWidth As Single, ByRef hasVertical As Boolean, ByRef hasHorizontal As Boolean)" & vbCrLf
@@ -7519,6 +7532,9 @@ Private Sub SourceClass1017(ByRef text As String)
     text = text & "        Next columnIndex" & vbCrLf
     text = text & vbCrLf
     text = text & "        If isSurfaceTest Or scrollBarMode <> SCROLL_BARS_AUTO Then Exit Do" & vbCrLf
+End Sub
+
+Private Sub SourceClass1018(ByRef text As String)
     text = text & "        shouldAddVertical = Not hasVertical And rowCount > 0 And rowCount * rowHeightValue > height - headingHeight" & vbCrLf
     text = text & "        shouldAddHorizontal = Not hasHorizontal And totalWidth > width + 0.05" & vbCrLf
     text = text & "        If Not shouldAddVertical And Not shouldAddHorizontal Then Exit Do" & vbCrLf
@@ -7531,9 +7547,6 @@ Private Sub SourceClass1017(ByRef text As String)
     text = text & "    caption = left$(caption, 255)" & vbCrLf
     text = text & "    With cell.label" & vbCrLf
     text = text & "        If .caption <> caption Then .caption = caption" & vbCrLf
-End Sub
-
-Private Sub SourceClass1018(ByRef text As String)
     text = text & "        If .ControlTipText <> tip Then .ControlTipText = tip" & vbCrLf
     text = text & "        If .ForeColor <> ink Then .ForeColor = ink" & vbCrLf
     text = text & "        If .Font.name <> fontNameValue Then .Font.name = fontNameValue" & vbCrLf
@@ -7567,6 +7580,9 @@ Private Sub SourceClass1018(ByRef text As String)
     text = text & vbCrLf
     text = text & "Private Sub ColumnLayout(ByVal width As Single, ByRef widths() As Single)" & vbCrLf
     text = text & "    Dim fields() As String" & vbCrLf
+End Sub
+
+Private Sub SourceClass1019(ByRef text As String)
     text = text & "    Dim field As Long" & vbCrLf
     text = text & "    Dim autoCount As Long" & vbCrLf
     text = text & "    Dim remaining As Single" & vbCrLf
@@ -7579,9 +7595,6 @@ Private Sub SourceClass1018(ByRef text As String)
     text = text & "        If field <= UBound(fields) Then" & vbCrLf
     text = text & "            If Len(Trim$(fields(field))) > 0 Then widths(field) = ParseWidth(fields(field))" & vbCrLf
     text = text & "        End If" & vbCrLf
-End Sub
-
-Private Sub SourceClass1019(ByRef text As String)
     text = text & "        If widths(field) < 0 Then" & vbCrLf
     text = text & "            autoCount = autoCount + 1" & vbCrLf
     text = text & "        Else" & vbCrLf
@@ -7615,6 +7628,9 @@ Private Sub SourceClass1019(ByRef text As String)
     text = text & "    If ParseWidth < 0 Then Err.Raise 380, ""Class1.ColumnWidths""" & vbCrLf
     text = text & "End Function" & vbCrLf
     text = text & vbCrLf
+End Sub
+
+Private Sub SourceClass1020(ByRef text As String)
     text = text & "Private Sub ConfigureScroll(ByVal bar As MSForms.ScrollBar, ByVal position As Long, ByVal maximum As Long, ByVal page As Long)" & vbCrLf
     text = text & "    Dim range As Long" & vbCrLf
     text = text & "    range = MinLong(maximum, SCROLL_LIMIT)" & vbCrLf
@@ -7627,9 +7643,6 @@ Private Sub SourceClass1019(ByRef text As String)
     text = text & "End Sub" & vbCrLf
     text = text & vbCrLf
     text = text & "Private Sub Vertical_Change()" & vbCrLf
-End Sub
-
-Private Sub SourceClass1020(ByRef text As String)
     text = text & "    If isRendering Or vertical.Max = 0 Then Exit Sub" & vbCrLf
     text = text & "    firstRow = CLng(CDbl(vertical.value) * lastTopRow / vertical.Max)" & vbCrLf
     text = text & "    Render" & vbCrLf
@@ -7663,6 +7676,9 @@ Private Sub SourceClass1020(ByRef text As String)
     text = text & "    If IsError(value) Then" & vbCrLf
     text = text & "        DisplayText = CStr(value)" & vbCrLf
     text = text & "    ElseIf Not IsNull(value) Then" & vbCrLf
+End Sub
+
+Private Sub SourceClass1021(ByRef text As String)
     text = text & "        DisplayText = CStr(value)" & vbCrLf
     text = text & "    End If" & vbCrLf
     text = text & "End Function" & vbCrLf
@@ -7675,9 +7691,6 @@ Private Sub SourceClass1020(ByRef text As String)
     text = text & "        Set item.owner = Me" & vbCrLf
     text = text & "        With item.label" & vbCrLf
     text = text & "            .visible = False" & vbCrLf
-End Sub
-
-Private Sub SourceClass1021(ByRef text As String)
     text = text & "            .BackStyle = fmBackStyleTransparent" & vbCrLf
     text = text & "            .BorderStyle = fmBorderStyleNone" & vbCrLf
     text = text & "            .SpecialEffect = fmSpecialEffectFlat" & vbCrLf
@@ -7711,6 +7724,9 @@ Private Sub SourceClass1021(ByRef text As String)
     text = text & "    If host Is Nothing Then Exit Sub" & vbCrLf
     text = text & "    hadSurface = Not surface Is Nothing" & vbCrLf
     text = text & "    hadVertical = Not vertical Is Nothing" & vbCrLf
+End Sub
+
+Private Sub SourceClass1022(ByRef text As String)
     text = text & "    hadHorizontal = Not horizontal Is Nothing" & vbCrLf
     text = text & "    DetachPool labels" & vbCrLf
     text = text & "    DetachPool backgrounds" & vbCrLf
@@ -7723,9 +7739,6 @@ Private Sub SourceClass1021(ByRef text As String)
     text = text & "    Set grid = Nothing" & vbCrLf
     text = text & "    Set colors = Nothing" & vbCrLf
     text = text & "    Set fills = Nothing" & vbCrLf
-End Sub
-
-Private Sub SourceClass1022(ByRef text As String)
     text = text & "    Set cellFills = Nothing" & vbCrLf
     text = text & "    Set keyboard = Nothing" & vbCrLf
     text = text & "    Set vertical = Nothing" & vbCrLf
@@ -7735,6 +7748,11 @@ Private Sub SourceClass1022(ByRef text As String)
     text = text & "    If hadHorizontal Then host.Controls.Remove ""ExtendedListBoxHorizontal""" & vbCrLf
     text = text & "    If hadSurface Then host.Controls.Remove ""ExtendedListBoxSurface""" & vbCrLf
     text = text & "    Set host = Nothing" & vbCrLf
+    text = text & "    ResetListState" & vbCrLf
+    text = text & "    Set typeface = Nothing" & vbCrLf
+    text = text & "End Sub" & vbCrLf
+    text = text & vbCrLf
+    text = text & "Private Sub ResetListState()" & vbCrLf
     text = text & "    updateDepth = 0" & vbCrLf
     text = text & "    data = Empty" & vbCrLf
     text = text & "    rowCount = 0" & vbCrLf
@@ -7754,6 +7772,9 @@ Private Sub SourceClass1022(ByRef text As String)
     text = text & "    matchMode = fmMatchEntryFirstLetter" & vbCrLf
     text = text & "    scrollBarMode = SCROLL_BARS_AUTO" & vbCrLf
     text = text & "    hasHeaders = False" & vbCrLf
+End Sub
+
+Private Sub SourceClass1023(ByRef text As String)
     text = text & "    isSurfaceTest = False" & vbCrLf
     text = text & "    isLocked = False" & vbCrLf
     text = text & "    isResizing = False" & vbCrLf
@@ -7761,7 +7782,6 @@ Private Sub SourceClass1022(ByRef text As String)
     text = text & "    canResize = False" & vbCrLf
     text = text & "    hasHorizontalGrid = False" & vbCrLf
     text = text & "    hasVerticalGrid = False" & vbCrLf
-    text = text & "    Set typeface = Nothing" & vbCrLf
     text = text & "End Sub" & vbCrLf
     text = text & vbCrLf
     text = text & "Public Property Get ColumnWidths() As String" & vbCrLf
@@ -7771,9 +7791,6 @@ Private Sub SourceClass1022(ByRef text As String)
     text = text & "Public Property Let ColumnWidths(ByVal specification As String)" & vbCrLf
     text = text & "    Dim part As Variant" & vbCrLf
     text = text & "    Dim parsed As Single" & vbCrLf
-End Sub
-
-Private Sub SourceClass1023(ByRef text As String)
     text = text & "    For Each part In Split(specification, "";"")" & vbCrLf
     text = text & "        If Len(Trim$(part)) > 0 Then parsed = ParseWidth(CStr(part))" & vbCrLf
     text = text & "    Next part" & vbCrLf
@@ -7803,6 +7820,9 @@ Private Sub SourceClass1023(ByRef text As String)
     text = text & vbCrLf
     text = text & "Public Sub SetColumnAlignment(ByVal columnIndex As Long, ByVal value As MSForms.fmTextAlign)" & vbCrLf
     text = text & "    If columnIndex < 0 Or columnIndex >= columnCountValue Then Err.Raise 381, ""Class1.SetColumnAlignment""" & vbCrLf
+End Sub
+
+Private Sub SourceClass1024(ByRef text As String)
     text = text & "    If value < fmTextAlignLeft Or value > fmTextAlignRight Then Err.Raise 380, ""Class1.SetColumnAlignment""" & vbCrLf
     text = text & "    ReDim Preserve alignments(0 To columnCountValue - 1)" & vbCrLf
     text = text & "    alignmentCount = columnCountValue" & vbCrLf
@@ -7819,9 +7839,6 @@ Private Sub SourceClass1023(ByRef text As String)
     text = text & "Public Sub SetTextColor(ByVal color As Long, Optional ByVal row As Long = -1, Optional ByVal columnIndex As Long = -1)" & vbCrLf
     text = text & "    Dim key As String" & vbCrLf
     text = text & "    If row < -1 Or row >= rowCount Or columnIndex < -1 Or columnIndex >= columnCountValue Then Err.Raise 381, ""Class1.SetTextColor""" & vbCrLf
-End Sub
-
-Private Sub SourceClass1024(ByRef text As String)
     text = text & "    If row = -1 And columnIndex = -1 Then" & vbCrLf
     text = text & "        ForeColor = color" & vbCrLf
     text = text & "        Exit Sub" & vbCrLf
@@ -7851,6 +7868,9 @@ Private Sub SourceClass1024(ByRef text As String)
     text = text & "End Function" & vbCrLf
     text = text & vbCrLf
     text = text & "Public Sub SetRow(ByVal row As Long, ByVal values As Variant)" & vbCrLf
+End Sub
+
+Private Sub SourceClass1025(ByRef text As String)
     text = text & "    Dim first As Long" & vbCrLf
     text = text & "    Dim columnIndex As Long" & vbCrLf
     text = text & "    CheckCell row, 0" & vbCrLf
@@ -7867,9 +7887,6 @@ Private Sub SourceClass1024(ByRef text As String)
     text = text & "    If row = focusRow Then NotifyChange" & vbCrLf
     text = text & "End Sub" & vbCrLf
     text = text & vbCrLf
-End Sub
-
-Private Sub SourceClass1025(ByRef text As String)
     text = text & "Private Function ColorKey(ByVal row As Long, ByVal columnIndex As Long) As String" & vbCrLf
     text = text & "    ColorKey = ""r"" & CStr(row) & ""c"" & CStr(columnIndex)" & vbCrLf
     text = text & "End Function" & vbCrLf
@@ -7899,6 +7916,9 @@ Private Sub SourceClass1025(ByRef text As String)
     text = text & "            Exit Function" & vbCrLf
     text = text & "        End If" & vbCrLf
     text = text & "        If TryColor(colors, ColorKey(row, -1), color) Then" & vbCrLf
+End Sub
+
+Private Sub SourceClass1026(ByRef text As String)
     text = text & "            BodyCellColor = color" & vbCrLf
     text = text & "            Exit Function" & vbCrLf
     text = text & "        End If" & vbCrLf
@@ -7915,9 +7935,6 @@ Private Sub SourceClass1025(ByRef text As String)
     text = text & "        Case ""slate""" & vbCrLf
     text = text & "            host.BackColor = vbWhite" & vbCrLf
     text = text & "            stripeColor = RGB(245, 248, 252)" & vbCrLf
-End Sub
-
-Private Sub SourceClass1026(ByRef text As String)
     text = text & "            bodyForeColor = RGB(35, 49, 67)" & vbCrLf
     text = text & "            headerFill = RGB(232, 239, 248)" & vbCrLf
     text = text & "            headerInk = RGB(30, 53, 79)" & vbCrLf
@@ -7947,6 +7964,9 @@ Private Sub SourceClass1026(ByRef text As String)
     text = text & "Public Sub Refresh()" & vbCrLf
     text = text & "    Render" & vbCrLf
     text = text & "End Sub" & vbCrLf
+End Sub
+
+Private Sub SourceClass1027(ByRef text As String)
     text = text & vbCrLf
     text = text & "Public Sub SetTypeface(ByVal name As String, ByVal size As Single, Optional ByVal bold As Boolean = False)" & vbCrLf
     text = text & "    If size < 1 Or size > 72 Then Err.Raise 380, ""Class1.SetTypeface""" & vbCrLf
@@ -7963,9 +7983,6 @@ Private Sub SourceClass1026(ByRef text As String)
     text = text & "    Render" & vbCrLf
     text = text & "End Sub" & vbCrLf
     text = text & vbCrLf
-End Sub
-
-Private Sub SourceClass1027(ByRef text As String)
     text = text & "Public Sub SetFocus()" & vbCrLf
     text = text & "    keyboard.SetFocus" & vbCrLf
     text = text & "End Sub" & vbCrLf
@@ -7995,6 +8012,9 @@ Private Sub SourceClass1027(ByRef text As String)
     text = text & "    clipboard.SetText Join(lines, vbCrLf)" & vbCrLf
     text = text & "    clipboard.PutInClipboard" & vbCrLf
     text = text & "End Sub" & vbCrLf
+End Sub
+
+Private Sub SourceClass1028(ByRef text As String)
     text = text & vbCrLf
     text = text & "Public Sub Sort(ByVal columnIndex As Long, Optional ByVal descending As Boolean = False)" & vbCrLf
     text = text & "    Dim order() As Long" & vbCrLf
@@ -8011,9 +8031,6 @@ Private Sub SourceClass1027(ByRef text As String)
     text = text & "    ReDim order(0 To rowCount - 1)" & vbCrLf
     text = text & "    ReDim scratch(0 To rowCount - 1)" & vbCrLf
     text = text & "    ReDim nextSelected(0 To rowCount - 1)" & vbCrLf
-End Sub
-
-Private Sub SourceClass1028(ByRef text As String)
     text = text & "    ReDim nextData(0 To rowCount - 1, 0 To columnCountValue - 1)" & vbCrLf
     text = text & "    For row = 0 To rowCount - 1" & vbCrLf
     text = text & "        order(row) = row" & vbCrLf
@@ -8043,6 +8060,9 @@ Private Sub SourceClass1028(ByRef text As String)
     text = text & vbCrLf
     text = text & "Private Sub SortRange(ByRef order() As Long, ByRef scratch() As Long, ByVal first As Long, ByVal last As Long, ByVal field As Long, ByVal descending As Boolean)" & vbCrLf
     text = text & "    Dim middle As Long" & vbCrLf
+End Sub
+
+Private Sub SourceClass1029(ByRef text As String)
     text = text & "    Dim leftRow As Long" & vbCrLf
     text = text & "    Dim rightRow As Long" & vbCrLf
     text = text & "    Dim target As Long" & vbCrLf
@@ -8059,9 +8079,6 @@ Private Sub SourceClass1028(ByRef text As String)
     text = text & "            useLeft = False" & vbCrLf
     text = text & "        ElseIf rightRow > last Then" & vbCrLf
     text = text & "            useLeft = True" & vbCrLf
-End Sub
-
-Private Sub SourceClass1029(ByRef text As String)
     text = text & "        Else" & vbCrLf
     text = text & "            comparison = Compare(data(order(leftRow), field), data(order(rightRow), field))" & vbCrLf
     text = text & "            If descending Then comparison = -comparison" & vbCrLf
@@ -8091,6 +8108,9 @@ Private Sub SourceClass1029(ByRef text As String)
     text = text & "        If CDbl(first) < CDbl(second) Then Compare = -1" & vbCrLf
     text = text & "        If CDbl(first) > CDbl(second) Then Compare = 1" & vbCrLf
     text = text & "    Else" & vbCrLf
+End Sub
+
+Private Sub SourceClass1030(ByRef text As String)
     text = text & "        Compare = StrComp(DisplayText(first), DisplayText(second), vbTextCompare)" & vbCrLf
     text = text & "    End If" & vbCrLf
     text = text & "End Function" & vbCrLf
@@ -8107,9 +8127,6 @@ Private Sub SourceClass1029(ByRef text As String)
     text = text & "End Function" & vbCrLf
     text = text & vbCrLf
     text = text & "Friend Sub HandleMouseDown(ByVal row As Long, ByVal field As Long, ByVal button As Integer, ByVal Shift As Integer, ByVal X As Single, ByVal Y As Single)" & vbCrLf
-End Sub
-
-Private Sub SourceClass1030(ByRef text As String)
     text = text & "    Dim edge As Single" & vbCrLf
     text = text & "    Dim index As Long" & vbCrLf
     text = text & "    pendingClickRow = -2" & vbCrLf
@@ -8139,6 +8156,9 @@ Private Sub SourceClass1030(ByRef text As String)
     text = text & vbCrLf
     text = text & "Friend Sub HandleMouseMove(ByVal button As Integer, ByVal Shift As Integer, ByVal X As Single, ByVal Y As Single)" & vbCrLf
     text = text & "    RaiseEvent MouseMove(button, Shift, X, Y)" & vbCrLf
+End Sub
+
+Private Sub SourceClass1031(ByRef text As String)
     text = text & "    If isResizing And button = LEFT_BUTTON Then ResizeColumn X" & vbCrLf
     text = text & "End Sub" & vbCrLf
     text = text & vbCrLf
@@ -8155,9 +8175,6 @@ Private Sub SourceClass1030(ByRef text As String)
     text = text & "    End If" & vbCrLf
     text = text & "    pendingClickRow = -2" & vbCrLf
     text = text & "End Sub" & vbCrLf
-End Sub
-
-Private Sub SourceClass1031(ByRef text As String)
     text = text & vbCrLf
     text = text & "Private Sub ResizeColumn(ByVal X As Single)" & vbCrLf
     text = text & "    Dim sections() As String" & vbCrLf
@@ -8187,6 +8204,9 @@ Private Sub SourceClass1031(ByRef text As String)
     text = text & "        RevealFocus" & vbCrLf
     text = text & "        If isToggle Then selected(row) = Not selected(row)" & vbCrLf
     text = text & "        Render" & vbCrLf
+End Sub
+
+Private Sub SourceClass1032(ByRef text As String)
     text = text & "    ElseIf (Shift And SHIFT_MASK) <> 0 Then" & vbCrLf
     text = text & "        If anchorRow < 0 Then anchorRow = row" & vbCrLf
     text = text & "        lower = MinLong(anchorRow, row)" & vbCrLf
@@ -8203,9 +8223,6 @@ Private Sub SourceClass1031(ByRef text As String)
     text = text & "        If hasChanged Then NotifyChange" & vbCrLf
     text = text & "    ElseIf (Shift And CONTROL_MASK) <> 0 Then" & vbCrLf
     text = text & "        focusRow = row" & vbCrLf
-End Sub
-
-Private Sub SourceClass1032(ByRef text As String)
     text = text & "        anchorRow = row" & vbCrLf
     text = text & "        RevealFocus" & vbCrLf
     text = text & "        If isToggle Then selected(row) = Not selected(row)" & vbCrLf
@@ -8235,6 +8252,9 @@ Private Sub SourceClass1032(ByRef text As String)
     text = text & "            row = MaxSingle(0, row - pageRows)" & vbCrLf
     text = text & "        Case vbKeySpace" & vbCrLf
     text = text & "            If row >= 0 Then SelectFromInput row, Shift, True" & vbCrLf
+End Sub
+
+Private Sub SourceClass1033(ByRef text As String)
     text = text & "            KeyCode.value = 0" & vbCrLf
     text = text & "            Exit Sub" & vbCrLf
     text = text & "        Case vbKeyC" & vbCrLf
@@ -8251,9 +8271,6 @@ Private Sub SourceClass1032(ByRef text As String)
     text = text & "End Sub" & vbCrLf
     text = text & vbCrLf
     text = text & "Private Sub Keyboard_KeyPress(ByVal KeyAscii As MSForms.ReturnInteger)" & vbCrLf
-End Sub
-
-Private Sub SourceClass1033(ByRef text As String)
     text = text & "    Dim row As Long" & vbCrLf
     text = text & "    Dim offset As Long" & vbCrLf
     text = text & "    Dim start As Long" & vbCrLf
@@ -8283,6 +8300,9 @@ Private Sub SourceClass1033(ByRef text As String)
     text = text & "            Exit For" & vbCrLf
     text = text & "        End If" & vbCrLf
     text = text & "    Next offset" & vbCrLf
+End Sub
+
+Private Sub SourceClass1034(ByRef text As String)
     text = text & "    KeyAscii.value = 0" & vbCrLf
     text = text & "End Sub" & vbCrLf
     text = text & vbCrLf
@@ -8299,9 +8319,6 @@ Private Sub SourceClass1033(ByRef text As String)
     text = text & "    rowHeightValue = value" & vbCrLf
     text = text & "    Render" & vbCrLf
     text = text & "End Property" & vbCrLf
-End Sub
-
-Private Sub SourceClass1034(ByRef text As String)
     text = text & vbCrLf
     text = text & "Public Property Get headerHeight() As Single" & vbCrLf
     text = text & "    headerHeight = headerHeightValue" & vbCrLf
@@ -8331,6 +8348,9 @@ Private Sub SourceClass1034(ByRef text As String)
     text = text & "    Render" & vbCrLf
     text = text & "End Property" & vbCrLf
     text = text & vbCrLf
+End Sub
+
+Private Sub SourceClass1035(ByRef text As String)
     text = text & "Public Property Get AlternateBackColor() As Long" & vbCrLf
     text = text & "    AlternateBackColor = stripeColor" & vbCrLf
     text = text & "End Property" & vbCrLf
@@ -8347,9 +8367,6 @@ Private Sub SourceClass1034(ByRef text As String)
     text = text & "Public Property Let HeaderBackColor(ByVal value As Long)" & vbCrLf
     text = text & "    headerFill = value" & vbCrLf
     text = text & "    Render" & vbCrLf
-End Sub
-
-Private Sub SourceClass1035(ByRef text As String)
     text = text & "End Property" & vbCrLf
     text = text & vbCrLf
     text = text & "Public Property Get HeaderForeColor() As Long" & vbCrLf
@@ -8379,6 +8396,9 @@ Private Sub SourceClass1035(ByRef text As String)
     text = text & "    Render" & vbCrLf
     text = text & "End Property" & vbCrLf
     text = text & vbCrLf
+End Sub
+
+Private Sub SourceClass1036(ByRef text As String)
     text = text & "Public Property Get GridColor() As Long" & vbCrLf
     text = text & "    GridColor = lineColor" & vbCrLf
     text = text & "End Property" & vbCrLf
@@ -8395,9 +8415,6 @@ Private Sub SourceClass1035(ByRef text As String)
     text = text & "Public Property Let VerticalGridlines(ByVal value As Boolean)" & vbCrLf
     text = text & "    hasVerticalGrid = value" & vbCrLf
     text = text & "    Render" & vbCrLf
-End Sub
-
-Private Sub SourceClass1036(ByRef text As String)
     text = text & "End Property" & vbCrLf
     text = text & vbCrLf
     text = text & "Public Property Get HorizontalGridlines() As Boolean" & vbCrLf
@@ -8427,6 +8444,9 @@ Private Sub SourceClass1036(ByRef text As String)
     text = text & vbCrLf
     text = text & "Public Property Get IntegralHeight() As Boolean" & vbCrLf
     text = text & "    IntegralHeight = hasIntegralHeight" & vbCrLf
+End Sub
+
+Private Sub SourceClass1037(ByRef text As String)
     text = text & "End Property" & vbCrLf
     text = text & vbCrLf
     text = text & "Public Property Let IntegralHeight(ByVal value As Boolean)" & vbCrLf
@@ -8443,9 +8463,6 @@ Private Sub SourceClass1036(ByRef text As String)
     text = text & "End Property" & vbCrLf
     text = text & vbCrLf
     text = text & "Public Property Get left() As Single" & vbCrLf
-End Sub
-
-Private Sub SourceClass1037(ByRef text As String)
     text = text & "    left = host.left" & vbCrLf
     text = text & "End Property" & vbCrLf
     text = text & vbCrLf
@@ -8475,6 +8492,9 @@ Private Sub SourceClass1037(ByRef text As String)
     text = text & "End Property" & vbCrLf
     text = text & vbCrLf
     text = text & "Public Property Let height(ByVal value As Single)" & vbCrLf
+End Sub
+
+Private Sub SourceClass1038(ByRef text As String)
     text = text & "    host.height = value" & vbCrLf
     text = text & "    Render" & vbCrLf
     text = text & "End Property" & vbCrLf
@@ -8491,9 +8511,6 @@ Private Sub SourceClass1037(ByRef text As String)
     text = text & "    Enabled = host.Enabled" & vbCrLf
     text = text & "End Property" & vbCrLf
     text = text & vbCrLf
-End Sub
-
-Private Sub SourceClass1038(ByRef text As String)
     text = text & "Public Property Let Enabled(ByVal value As Boolean)" & vbCrLf
     text = text & "    host.Enabled = value" & vbCrLf
     text = text & "End Property" & vbCrLf
@@ -8523,6 +8540,9 @@ Private Sub SourceClass1038(ByRef text As String)
     text = text & "    host.BorderStyle = value" & vbCrLf
     text = text & "    Render" & vbCrLf
     text = text & "End Property" & vbCrLf
+End Sub
+
+Private Sub SourceClass1039(ByRef text As String)
     text = text & vbCrLf
     text = text & "Public Property Get SpecialEffect() As MSForms.fmSpecialEffect" & vbCrLf
     text = text & "    SpecialEffect = host.SpecialEffect" & vbCrLf
@@ -8539,9 +8559,6 @@ Private Sub SourceClass1038(ByRef text As String)
     text = text & vbCrLf
     text = text & "Public Property Let ControlTipText(ByVal value As String)" & vbCrLf
     text = text & "    tip = value" & vbCrLf
-End Sub
-
-Private Sub SourceClass1039(ByRef text As String)
     text = text & "    Render" & vbCrLf
     text = text & "End Property" & vbCrLf
     text = text & vbCrLf
@@ -8571,6 +8588,9 @@ Private Sub SourceClass1039(ByRef text As String)
     text = text & "End Property" & vbCrLf
     text = text & vbCrLf
     text = text & "Private Sub Class_Terminate()" & vbCrLf
+End Sub
+
+Private Sub SourceClass1040(ByRef text As String)
     text = text & "    Dispose" & vbCrLf
     text = text & "End Sub" & vbCrLf
     text = text & vbCrLf
