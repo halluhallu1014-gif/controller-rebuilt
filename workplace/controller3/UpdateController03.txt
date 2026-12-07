@@ -41,7 +41,7 @@ Public Sub UpdateController03()
         changed = i + 1
         If code.CountOfLines > 0 Then code.DeleteLines 1, code.CountOfLines
         code.AddFromString sources(i)
-        If NormalizeUpdateSource(code.Lines(1, code.CountOfLines)) <> NormalizeUpdateSource(sources(i)) Then Err.Raise 5, , "置換後のコードが一致しません。"
+        VerifyUpdateSource code, sources(i)
     Next i
     Application.EnableEvents = previousEvents
     MsgBox "コード置換完了。更新用モジュールを削除し、VBA全体をコンパイルしてから保存してください。", vbInformation
@@ -56,6 +56,7 @@ Failed:
         If Err.Number = 0 Then
             If code.CountOfLines > 0 Then code.DeleteLines 1, code.CountOfLines
             If Len(originals(i)) > 0 Then code.AddFromString originals(i)
+            If Err.Number = 0 Then VerifyUpdateSource code, originals(i)
         End If
         If Err.Number <> 0 Then rollbackFailed = True
     Next i
@@ -66,13 +67,67 @@ Failed:
 End Sub
 
 Private Function NormalizeUpdateSource(ByVal source As String) As String
-    source = Replace(source, vbCrLf, vbLf)
-    source = Replace(source, vbCr, vbLf)
-    Do While Right$(source, 1) = vbLf
-        source = Left$(source, Len(source) - 1)
-    Loop
-    NormalizeUpdateSource = source
+    Dim lines As Variant, normalized() As String, index As Long, count As Long, value As String
+    source = Replace(Replace(source, vbCrLf, vbLf), vbCr, vbLf)
+    lines = Split(source, vbLf)
+    ReDim normalized(0 To UBound(lines))
+    For index = 0 To UBound(lines)
+        value = NormalizeUpdateLine(CStr(lines(index)))
+        If Len(value) > 0 Then
+            normalized(count) = value
+            count = count + 1
+        End If
+    Next index
+    If count = 0 Then Exit Function
+    ReDim Preserve normalized(0 To count - 1)
+    NormalizeUpdateSource = Join(normalized, vbLf)
 End Function
+
+Private Function NormalizeUpdateLine(ByVal value As String) As String
+    Dim position As Long, character As String, isQuoted As Boolean
+    Dim result As String, pendingSpace As Boolean
+    For position = 1 To Len(value)
+        character = Mid$(value, position, 1)
+        If isQuoted Then
+            result = result & character
+            If character = """" Then isQuoted = False
+        ElseIf character = " " Or character = vbTab Then
+            If Len(result) > 0 Then pendingSpace = True
+        Else
+            If pendingSpace Then result = result & " "
+            pendingSpace = False
+            If character = """" Then
+                isQuoted = True
+                result = result & character
+            ElseIf character = "'" Then
+                result = result & Mid$(value, position)
+                Exit For
+            Else
+                result = result & LCase$(character)
+            End If
+        End If
+    Next position
+    NormalizeUpdateLine = result
+End Function
+
+Private Sub VerifyUpdateSource(ByVal code As Object, ByVal source As String)
+    Dim actual As String, expected As String, actualLines As Variant, expectedLines As Variant
+    Dim index As Long, lastIndex As Long
+    If code.CountOfLines > 0 Then actual = NormalizeUpdateSource(code.Lines(1, code.CountOfLines))
+    expected = NormalizeUpdateSource(source)
+    If StrComp(actual, expected, vbBinaryCompare) = 0 Then Exit Sub
+    actualLines = Split(actual, vbLf)
+    expectedLines = Split(expected, vbLf)
+    lastIndex = UBound(actualLines)
+    If UBound(expectedLines) < lastIndex Then lastIndex = UBound(expectedLines)
+    For index = 0 To lastIndex
+        If StrComp(actualLines(index), expectedLines(index), vbBinaryCompare) <> 0 Then
+            Err.Raise 5, , "置換後のコード不一致（空行除外 " & (index + 1) & " 行目）" & vbCrLf & _
+                "予定: " & Left$(expectedLines(index), 140) & vbCrLf & "実際: " & Left$(actualLines(index), 140)
+        End If
+    Next index
+    Err.Raise 5, , "置換後のコード行数が一致しません。予定: " & (UBound(expectedLines) + 1) & " / 実際: " & (UBound(actualLines) + 1)
+End Sub
 
 Private Function RevisionSource(ByVal name As String) As String
     Select Case name
