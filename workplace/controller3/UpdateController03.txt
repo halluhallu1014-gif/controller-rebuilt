@@ -255,7 +255,7 @@ Private Sub SourceDataEngine001(ByRef text As String)
 End Sub
 
 Private Sub SourceDataEngine002(ByRef text As String)
-    text = text & "    Dim oldSecurity As Long, expected As Variant" & vbCrLf
+    text = text & "    Dim oldSecurity As Long, expected As Variant, prepared As Object" & vbCrLf
     text = text & "    Dim errorNumber As Long, errorMessage As String, currentFile As String" & vbCrLf
     text = text & "    Dim hasJournal As Boolean, hasStarted As Boolean, originalPlans As Collection, recoveryIndex As String" & vbCrLf
     text = text & "    Dim auditActor As String, auditOperation As String, auditEntries As Collection, summary As Collection" & vbCrLf
@@ -300,6 +300,7 @@ Private Sub SourceDataEngine002(ByRef text As String)
     text = text & "    Set auditEntries = AuditChanges(plans, fields, addresses)" & vbCrLf
     text = text & "    AppendOperationAudit auditActor, auditOperation, journalAddress, ""START"", vbNullString, auditEntries" & vbCrLf
     text = text & "    Set groups = GroupPlans(plans)" & vbCrLf
+    text = text & "    Set prepared = NewLedgerRecord()" & vbCrLf
 End Sub
 
 Private Sub SourceDataEngine003(ByRef text As String)
@@ -309,7 +310,9 @@ Private Sub SourceDataEngine003(ByRef text As String)
     text = text & "        Set book = OpenLedger(definition, False)" & vbCrLf
     text = text & "        books.Add CStr(fileId), book" & vbCrLf
     text = text & "        Set group = groups(fileId)" & vbCrLf
-    text = text & "        CheckGroup book, definition, fields, group, isResume" & vbCrLf
+    text = text & "        expected = PrepareGroup(book.Worksheets(definition(""Sheet"")), definition, fields, group, isResume)" & vbCrLf
+    text = text & "        prepared.Add CStr(fileId), expected" & vbCrLf
+    text = text & "        expected = Empty" & vbCrLf
     text = text & "    Next fileId" & vbCrLf
     text = text & "    If Not isResume Then" & vbCrLf
     text = text & "        WriteJournal journalSheet, plans, fields, addresses" & vbCrLf
@@ -336,7 +339,8 @@ Private Sub SourceDataEngine003(ByRef text As String)
     text = text & "        Set definition = addresses(fileId)" & vbCrLf
     text = text & "        Set group = groups(fileId)" & vbCrLf
     text = text & "        Set book = books(fileId)" & vbCrLf
-    text = text & "        expected = PrepareGroup(book.Worksheets(definition(""Sheet"")), definition, fields, group, isResume)" & vbCrLf
+    text = text & "        expected = prepared(fileId)" & vbCrLf
+    text = text & "        prepared.Remove fileId" & vbCrLf
     text = text & "        hasStarted = True" & vbCrLf
     text = text & "        WritePreparedGroup book, definition, expected" & vbCrLf
     text = text & "        If Not book.saved Then book.Save" & vbCrLf
@@ -920,10 +924,7 @@ Private Sub SourceDataEngine015(ByRef text As String)
     text = text & "    RecordState = 1" & vbCrLf
     text = text & "End Function" & vbCrLf
     text = text & vbCrLf
-    text = text & "Private Sub CheckGroup(ByVal book As Workbook, ByVal definition As Object, ByVal fields As Object, ByVal group As Collection, ByVal isResume As Boolean)" & vbCrLf
-    text = text & "    Dim expected As Variant" & vbCrLf
-    text = text & "    expected = PrepareGroup(book.Worksheets(definition(""Sheet"")), definition, fields, group, isResume)" & vbCrLf
-    text = text & "End Sub" & vbCrLf
+
 End Sub
 
 Private Sub SourceDataEngine016(ByRef text As String)
@@ -1727,9 +1728,9 @@ Private Sub SourceDataEngine032(ByRef text As String)
     text = text & "' Targets is a dictionary of stable identifiers to absolute Excel workbook URLs or paths." & vbCrLf
     text = text & "Public Function CreateDailyBackup(ByVal archivePath As String, ByVal targets As Object, _" & vbCrLf
     text = text & "                                  ByVal retentionDays As Long, Optional ByVal asOf As Date, Optional ByVal observer As Object) As Boolean" & vbCrLf
-    text = text & "    Dim archive As Workbook, snapshot As Worksheet, fileId As Variant, records As New Collection" & vbCrLf
+    text = text & "    Dim archive As Workbook, snapshot As Worksheet, fileId As Variant, backupContext As Object" & vbCrLf
     text = text & "    Dim day As Date, cutoff As Date, data As Variant, index As Long, name As String" & vbCrLf
-    text = text & "    Dim partCount As Long, part As Long, item As Variant, chunk As Collection, digests As New Collection" & vbCrLf
+    text = text & "    Dim partCount As Long, part As Long, digests As New Collection" & vbCrLf
     text = text & "    Dim oldAlerts As Boolean, number As Long, message As String, checkedOut As Boolean" & vbCrLf
     text = text & "    oldAlerts = Application.DisplayAlerts" & vbCrLf
     text = text & "    Dim view As New Class6" & vbCrLf
@@ -1768,19 +1769,14 @@ Private Sub SourceDataEngine033(ByRef text As String)
     text = text & "    ValidateArchive archive" & vbCrLf
     text = text & "    Set snapshot = SheetNamed(archive, SnapshotName(day))" & vbCrLf
     text = text & "    If snapshot Is Nothing Then" & vbCrLf
+    text = text & "        Set backupContext = NewLedgerRecord()" & vbCrLf
+    text = text & "        backupContext.Add ""Archive"", archive" & vbCrLf
+    text = text & "        backupContext.Add ""Day"", day" & vbCrLf
+    text = text & "        backupContext.Add ""Digests"", digests" & vbCrLf
     text = text & "        For Each fileId In targets.keys" & vbCrLf
-    text = text & "            Set records = New Collection" & vbCrLf
-    text = text & "            CollectBackupFile records, CStr(fileId), CStr(targets(fileId)), observer" & vbCrLf
-    text = text & "            Set chunk = New Collection" & vbCrLf
-    text = text & "            For Each item In records" & vbCrLf
-    text = text & "                chunk.Add item" & vbCrLf
-    text = text & "                If chunk.count = BACKUP_PART_SIZE Then" & vbCrLf
-    text = text & "                    StoreBackupPart archive, day, chunk, partCount, digests" & vbCrLf
-    text = text & "                    Set chunk = New Collection" & vbCrLf
-    text = text & "                End If" & vbCrLf
-    text = text & "            Next item" & vbCrLf
-    text = text & "            If chunk.count > 0 Then StoreBackupPart archive, day, chunk, partCount, digests" & vbCrLf
+    text = text & "            CollectBackupFile backupContext, CStr(fileId), CStr(targets(fileId)), observer" & vbCrLf
     text = text & "        Next fileId" & vbCrLf
+    text = text & "        partCount = digests.count" & vbCrLf
     text = text & "        Set snapshot = archive.Worksheets(SnapshotName(day))" & vbCrLf
     text = text & "        snapshot.Range(""E1"").Value2 = partCount" & vbCrLf
     text = text & "        archive.Save" & vbCrLf
@@ -1883,19 +1879,19 @@ Private Sub SourceDataEngine035(ByRef text As String)
     text = text & "    Next sheet" & vbCrLf
     text = text & "End Sub" & vbCrLf
     text = text & vbCrLf
-    text = text & "Private Sub CollectBackupFile(ByVal records As Collection, ByVal fileId As String, ByVal path As String, ByVal observer As Object)" & vbCrLf
+    text = text & "Private Sub CollectBackupFile(ByVal context As Object, ByVal fileId As String, ByVal path As String, ByVal observer As Object)" & vbCrLf
 End Sub
 
 Private Sub SourceDataEngine036(ByRef text As String)
     text = text & "    Dim book As Workbook, sheet As Worksheet, used As range, values As Variant, formulas As Variant, mask() As Boolean" & vbCrLf
     text = text & "    Dim row As Long, col As Long, value As Variant, kind As String, payload As String" & vbCrLf
-    text = text & "    Dim number As Long, message As String" & vbCrLf
+    text = text & "    Dim number As Long, message As String, records As New Collection" & vbCrLf
     text = text & "    On Error GoTo Failed" & vbCrLf
     text = text & "    Set book = BackupBook(path, True)" & vbCrLf
     text = text & "    If Not observer Is Nothing Then CallByName observer, ""ReadOpenWorkbook"", VbMethod, fileId, book" & vbCrLf
-    text = text & "    records.Add Array(""W"", fileId, """", 0&, 0&, ""B"", IIf(book.date1904, ""1"", ""0""))" & vbCrLf
+    text = text & "    AppendBackupRecord context, records, Array(""W"", fileId, """", 0&, 0&, ""B"", IIf(book.date1904, ""1"", ""0""))" & vbCrLf
     text = text & "    For Each sheet In book.Worksheets" & vbCrLf
-    text = text & "        records.Add Array(""S"", fileId, sheet.name, 0&, 0&, """", """")" & vbCrLf
+    text = text & "        AppendBackupRecord context, records, Array(""S"", fileId, sheet.name, 0&, 0&, """", """")" & vbCrLf
     text = text & "        Set used = sheet.UsedRange" & vbCrLf
     text = text & "        values = ReadValues(used): formulas = ReadFormulaValues(used)" & vbCrLf
     text = text & "        ReDim mask(1 To used.rows.count, 1 To used.columns.count)" & vbCrLf
@@ -1905,11 +1901,12 @@ Private Sub SourceDataEngine036(ByRef text As String)
     text = text & "                value = values(row, col)" & vbCrLf
     text = text & "                If mask(row, col) Or Not IsEmpty(value) Then" & vbCrLf
     text = text & "                    EncodeBackupValue value, formulas(row, col), mask(row, col), kind, payload" & vbCrLf
-    text = text & "                    records.Add Array(""C"", fileId, sheet.name, used.row + row - 1, used.column + col - 1, kind, payload)" & vbCrLf
+    text = text & "                    AppendBackupRecord context, records, Array(""C"", fileId, sheet.name, used.row + row - 1, used.column + col - 1, kind, payload)" & vbCrLf
     text = text & "                End If" & vbCrLf
     text = text & "            Next col" & vbCrLf
     text = text & "        Next row" & vbCrLf
     text = text & "    Next sheet" & vbCrLf
+    text = text & "    FlushBackupRecords context, records" & vbCrLf
     text = text & "    book.Close False" & vbCrLf
     text = text & "    Exit Sub" & vbCrLf
     text = text & "Failed:" & vbCrLf
@@ -1918,6 +1915,21 @@ Private Sub SourceDataEngine036(ByRef text As String)
     text = text & "    If Not book Is Nothing Then book.Close False" & vbCrLf
     text = text & "    On Error GoTo 0" & vbCrLf
     text = text & "    Err.Raise number, ""CollectBackupFile"", fileId & "": "" & message & "" / row "" & row & "" / column "" & col" & vbCrLf
+    text = text & "End Sub" & vbCrLf
+    text = text & "" & vbCrLf
+    text = text & "Private Sub AppendBackupRecord(ByVal context As Object, ByRef records As Collection, ByVal item As Variant)" & vbCrLf
+    text = text & "    records.Add item" & vbCrLf
+    text = text & "    If records.count >= BACKUP_PART_SIZE Then FlushBackupRecords context, records" & vbCrLf
+    text = text & "End Sub" & vbCrLf
+    text = text & "" & vbCrLf
+    text = text & "Private Sub FlushBackupRecords(ByVal context As Object, ByRef records As Collection)" & vbCrLf
+    text = text & "    Dim archive As Workbook, digests As Collection, part As Long" & vbCrLf
+    text = text & "    If records.count = 0 Then Exit Sub" & vbCrLf
+    text = text & "    Set archive = context(""Archive"")" & vbCrLf
+    text = text & "    Set digests = context(""Digests"")" & vbCrLf
+    text = text & "    part = digests.count" & vbCrLf
+    text = text & "    StoreBackupPart archive, CDate(context(""Day"")), records, part, digests" & vbCrLf
+    text = text & "    Set records = New Collection" & vbCrLf
     text = text & "End Sub" & vbCrLf
     text = text & vbCrLf
     text = text & "Private Sub EncodeBackupValue(ByVal value As Variant, ByVal formula As Variant, ByVal isFormula As Boolean, ByRef kind As String, ByRef payload As String)" & vbCrLf
