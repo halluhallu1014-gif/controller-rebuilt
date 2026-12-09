@@ -1,0 +1,296 @@
+Public Sub TestCommonIntegration()
+
+    Dim started As Single
+
+    started = Timer
+    Debug.Print String$(45, "-")
+    Debug.Print "COMMON ENGINE INTEGRATION"
+
+    TestCommonRecordFlow
+    TestCommonVolume 10000
+    TestCommonVolume 100000
+
+    Debug.Print "INTEGRATION: PASS"
+    Debug.Print "TOTAL: " & Format$(CommonTestElapsed(started), "0.000") & " s"
+
+End Sub
+
+Private Sub TestCommonRecordFlow()
+
+    Dim oldData As Variant
+    Dim newData As Variant
+    Dim oldTable As Object
+    Dim newTable As Object
+    Dim rowIndex As Object
+    Dim changes As Variant
+    Dim key As String
+
+    key = BuildCompositeKey(Array(NormalizeText("００００１"), "00001"))
+
+    ReDim oldData(1 To 2, 1 To 4)
+    oldData(1, 1) = "ID"
+    oldData(1, 2) = "Date"
+    oldData(1, 3) = "Number"
+    oldData(1, 4) = "Status"
+    oldData(2, 1) = key
+    oldData(2, 2) = NormalizeDate("令和8年12月9日")
+    oldData(2, 3) = NormalizeNumber("１，２３４")
+    oldData(2, 4) = "Pending"
+
+    newData = oldData
+    newData(2, 2) = NormalizeDate("2026/12/9")
+    newData(2, 3) = NormalizeNumber(1234)
+    newData(2, 4) = "Done"
+
+    Set rowIndex = BuildRowIndex(oldData, "ID")
+    CommonTestAssert rowIndex.Exists(key), "Composite key lookup"
+    CommonTestAssert rowIndex(key) = 2, "Composite key row"
+
+    Set oldTable = TableToDictionary(oldData)
+    Set newTable = TableToDictionary(newData)
+    changes = FindChanges(oldTable(key), newTable(key))
+
+    CommonTestAssert Not IsEmpty(changes), "Changes found"
+    CommonTestAssert UBound(changes, 1) = 1, "One changed field"
+    CommonTestAssert changes(1, 1) = "Status", "Changed field"
+    CommonTestAssert changes(1, 2) = "Pending", "Old value"
+    CommonTestAssert changes(1, 3) = "Done", "New value"
+
+    Debug.Print "Normalization / key / change flow: PASS"
+
+End Sub
+
+Private Sub TestCommonVolume(ByVal recordCount As Long)
+
+    Dim book As Workbook
+    Dim sheet As Worksheet
+    Dim data As Variant
+    Dim readData As Variant
+    Dim rows As Variant
+    Dim extracted As Variant
+    Dim selected As Variant
+    Dim columns As Variant
+    Dim headers As Object
+    Dim index As Object
+    Dim dictionary As Object
+    Dim i As Long
+    Dim started As Single
+    Dim errorNumber As Long
+    Dim errorText As String
+
+    On Error GoTo Failed
+
+    Debug.Print String$(45, "-")
+    Debug.Print "ROWS: " & recordCount
+
+    ReDim data(1 To recordCount + 1, 1 To 6)
+    data(1, 1) = "ID"
+    data(1, 2) = "Branch"
+    data(1, 3) = "Name"
+    data(1, 4) = "Days"
+    data(1, 5) = "Status"
+    data(1, 6) = "Date"
+
+    For i = 1 To recordCount
+        data(i + 1, 1) = "ID" & Format$(i, "000000")
+        data(i + 1, 2) = "B" & CStr(i Mod 5)
+        data(i + 1, 3) = "Person" & CStr(i)
+        data(i + 1, 4) = i
+        data(i + 1, 5) = "Pending"
+        data(i + 1, 6) = 45000 + (i Mod 365)
+    Next i
+
+    Set book = Workbooks.Add(xlWBATWorksheet)
+    Set sheet = book.Worksheets(1)
+
+    started = Timer
+    WriteRange sheet.Range("A5"), data
+    CommonTestPrint "WriteRange", started
+
+    Erase data
+
+    started = Timer
+    readData = ReadTable(book, sheet.Name, "A5")
+    CommonTestPrint "ReadTable", started
+    CommonTestAssert UBound(readData, 1) = recordCount + 1, "Read row count"
+    CommonTestAssert UBound(readData, 2) = 6, "Read column count"
+
+    started = Timer
+    Set headers = BuildColumnIndex(readData)
+    Set index = BuildRowIndex(readData, "ID")
+    CommonTestPrint "Column and row index", started
+    CommonTestAssert index.Count = recordCount, "Index count"
+    CommonTestAssert index("ID" & Format$(recordCount, "000000")) = recordCount + 1, "Last row lookup"
+
+    started = Timer
+    rows = FindRows(readData, Array(Array("Branch", "EQ", "B0"), Array("Days", "GE", 1)))
+    CommonTestPrint "FindRows", started
+    CommonTestAssert UBound(rows) - LBound(rows) + 1 = recordCount \ 5, "Search count"
+
+    started = Timer
+    rows = SortRows(readData, Array(Array("Days", "DESC")), rows)
+    CommonTestPrint "SortRows (filtered)", started
+    CommonTestAssert rows(LBound(rows)) = recordCount + 1, "First sorted row"
+    CommonTestAssert rows(UBound(rows)) = 6, "Last sorted row"
+
+    started = Timer
+    extracted = ExtractRows(readData, rows)
+    columns = Array(headers("ID"), headers("Days"))
+    selected = ExtractColumns(extracted, columns)
+    CommonTestPrint "ExtractRows / ExtractColumns", started
+    CommonTestAssert UBound(selected, 1) = recordCount \ 5, "Extraction count"
+    CommonTestAssert UBound(selected, 2) = 2, "Extraction width"
+
+    For i = 1 To UBound(selected, 1)
+        CommonTestAssert selected(i, 2) = recordCount - (i - 1) * 5, "Sorted output"
+    Next i
+
+    started = Timer
+    WriteRange sheet.Range("H5"), selected
+    Erase extracted
+    Erase selected
+    selected = ReadRange(sheet.Range("H5").Resize(recordCount \ 5, 2))
+    CommonTestPrint "Output / readback", started
+    CommonTestAssert selected(1, 2) = recordCount, "Output first value"
+    CommonTestAssert selected(UBound(selected, 1), 2) = 5, "Output last value"
+
+    started = Timer
+    rows = SortRows(readData, Array(Array("Days", "DESC")))
+    CommonTestPrint "SortRows (all)", started
+    For i = 1 To recordCount
+        CommonTestAssert rows(i) = recordCount + 2 - i, "Full sort order"
+    Next i
+
+    If recordCount = 10000 Then
+        started = Timer
+        Set dictionary = TableToDictionary(readData)
+        CommonTestPrint "TableToDictionary", started
+        CommonTestAssert dictionary.Count = recordCount, "Dictionary count"
+        CommonTestAssert dictionary("ID010000")("Days") = 10000, "Dictionary value"
+        Set dictionary = Nothing
+    End If
+
+    CloseFile book
+    Debug.Print CStr(recordCount) & " ROWS: PASS"
+    Exit Sub
+
+Failed:
+    errorNumber = Err.Number
+    errorText = Err.Description
+    On Error Resume Next
+    If Not book Is Nothing Then book.Close SaveChanges:=False
+    On Error GoTo 0
+    Debug.Print "VOLUME: FAIL / " & errorText
+    Err.Raise errorNumber, "TestCommonVolume", errorText
+
+End Sub
+
+Public Sub TestCommonSharePointSave()
+
+    Dim folder As String
+    Dim fileName As String
+    Dim address As String
+    Dim token As String
+    Dim book As Workbook
+    Dim data As Variant
+    Dim started As Single
+    Dim errorNumber As Long
+    Dim errorText As String
+
+    folder = Trim$(InputBox("試験ファイルを新規作成するSharePointフォルダのHTTPS URLを入力してください。"))
+    If Len(folder) = 0 Then Exit Sub
+
+    If LCase$(Left$(folder, 8)) <> "https://" Then
+        Err.Raise 5, "TestCommonSharePointSave", "HTTPS URL required."
+    End If
+
+    If InStr(folder, "?") > 0 Or InStr(folder, "#") > 0 Then
+        Err.Raise 5, "TestCommonSharePointSave", "Specify a direct folder URL."
+    End If
+
+    If Right$(folder, 1) <> "/" Then folder = folder & "/"
+
+    token = Format$(Now, "yyyymmdd_hhnnss") & "_" & Format$(CLng(Timer * 1000), "00000000")
+    fileName = "CommonEngine_TEST_" & token & ".xlsx"
+    address = folder & fileName
+
+    If MsgBox("次の試験専用ファイルを新規作成します。" & vbCrLf & address & vbCrLf & _
+        "本番ファイルは変更しません。試験ファイルは終了後も残ります。", _
+        vbOKCancel + vbInformation) <> vbOK Then Exit Sub
+
+    On Error GoTo Failed
+
+    Debug.Print String$(45, "-")
+    Debug.Print address
+
+    Set book = Workbooks.Add(xlWBATWorksheet)
+
+    ReDim data(1 To 2, 1 To 2)
+    data(1, 1) = "ID": data(1, 2) = "Status"
+    data(2, 1) = token: data(2, 2) = "Before"
+    WriteRange book.Worksheets(1).Range("A1"), data
+
+    started = Timer
+    book.SaveAs Filename:=address, FileFormat:=xlOpenXMLWorkbook
+    CommonTestPrint "Create test file", started
+    CommonTestAssert book.Saved, "Initial save"
+    CloseFile book
+
+    started = Timer
+    Set book = OpenFile(folder, fileName, False)
+    CommonTestPrint "Open writable", started
+    CommonTestAssert Not book.ReadOnly, "Writable"
+    data = ReadTable(book, book.Worksheets(1).Name, "A1")
+    CommonTestAssert data(2, 1) = token, "Test file identity"
+    CommonTestAssert data(2, 2) = "Before", "Before value"
+
+    data(2, 2) = "After"
+    WriteRange book.Worksheets(1).Range("A1"), data
+    CommonTestAssert Not book.Saved, "Unsaved change"
+
+    started = Timer
+    CloseFile book, True
+    CommonTestPrint "Save and close", started
+
+    started = Timer
+    Set book = OpenFile(folder, fileName, True)
+    CommonTestPrint "Reopen read-only", started
+    data = ReadTable(book, book.Worksheets(1).Name, "A1")
+    CommonTestAssert data(2, 1) = token, "Saved file identity"
+    CommonTestAssert data(2, 2) = "After", "Persisted changed value"
+    CloseFile book
+
+    Debug.Print "SHAREPOINT SAVE: PASS"
+    Debug.Print "TEST FILE RETAINED: " & address
+    Exit Sub
+
+Failed:
+    errorNumber = Err.Number
+    errorText = Err.Description
+    On Error Resume Next
+    If Not book Is Nothing Then book.Close SaveChanges:=False
+    On Error GoTo 0
+    Debug.Print "SHAREPOINT SAVE: FAIL / " & errorText
+    Debug.Print "CHECK TEST FILE: " & address
+    Err.Raise errorNumber, "TestCommonSharePointSave", errorText
+
+End Sub
+
+Private Sub CommonTestAssert(ByVal isPassed As Boolean, ByVal label As String)
+
+    If Not isPassed Then Err.Raise 5, "CommonEngineTest", label & ": FAIL"
+
+End Sub
+
+Private Function CommonTestElapsed(ByVal started As Single) As Double
+
+    CommonTestElapsed = CDbl(Timer) - CDbl(started)
+    If CommonTestElapsed < 0 Then CommonTestElapsed = CommonTestElapsed + 86400#
+
+End Function
+
+Private Sub CommonTestPrint(ByVal label As String, ByVal started As Single)
+
+    Debug.Print label & ": " & Format$(CommonTestElapsed(started), "0.000") & " s"
+
+End Sub
