@@ -1,0 +1,62 @@
+Option Explicit
+
+Public Sub TestSortRows()
+
+    Dim data As Variant
+    Dim rows As Variant
+    Dim result As Variant
+
+    ReDim data(1 To 8, 1 To 3)
+    data(1, 1) = "Branch": data(1, 2) = "Days": data(1, 3) = "ID"
+    data(2, 1) = "B": data(2, 2) = 20: data(2, 3) = "02"
+    data(3, 1) = "A": data(3, 2) = 30: data(3, 3) = "10"
+    data(4, 1) = "A": data(4, 2) = 10: data(4, 3) = "2"
+    data(5, 1) = "B": data(5, 2) = 20: data(5, 3) = "03"
+    data(6, 1) = "A": data(6, 2) = CVErr(xlErrNA): data(6, 3) = "04"
+    data(7, 1) = "C": data(7, 3) = "05"
+    data(8, 1) = "A": data(8, 2) = 10: data(8, 3) = "06"
+
+    CheckSortRows SortRows(data, Array(Array("Days", "ASC"))), "4,8,2,5,3,6,7"
+    CheckSortRows SortRows(data, Array(Array("Days", "DESC"))), "3,2,5,4,8,6,7"
+    CheckSortRows SortRows(data, Array(Array("Branch", "ASC"), Array("Days", "DESC"))), "3,4,8,6,2,5,7"
+    CheckSortRows SortRows(data, Array(Array("Days", "ASC")), Array(8, 4, 3)), "8,4,3"
+    CheckSortRows SortRows(data, Array(Array("ID", "ASC", "TEXT"))), "2,5,6,7,8,3,4"
+    CheckSortRows SortRows(data, Array(Array("ID", "ASC", "NUMBER"))), "2,4,5,6,7,8,3"
+    CheckSortRows SortRows(data, Array(Array("Days", "ASC")), Empty), ""
+    CheckSortRows SortRows(data, Array(Array("Days", "ASC")), Array(3)), "3"
+
+    rows = FindRows(data, Array(Array("Branch", "EQ", "A")))
+    rows = SortRows(data, Array(Array("Days", "ASC")), rows)
+    CheckSortRows rows, "4,8,3,6"
+
+    result = ExtractRows(data, rows)
+    If UBound(result, 1) <> 4 Or result(1, 3) <> "2" Then
+        Err.Raise 5, "TestSortRows", "Extraction failed."
+    End If
+    If data(2, 1) <> "B" Or data(3, 2) <> 30 Then
+        Err.Raise 5, "TestSortRows", "Source data changed."
+    End If
+    Debug.Print "Integration and source preservation: PASS"
+    Debug.Print "10/10 PASS"
+
+End Sub
+
+Private Sub CheckSortRows(ByVal rows As Variant, ByVal expected As String)
+
+    Dim row As Variant
+    Dim actual As String
+
+    If Not IsEmpty(rows) Then
+        For Each row In rows
+            If Len(actual) > 0 Then actual = actual & ","
+            actual = actual & CStr(row)
+        Next row
+    End If
+
+    If actual <> expected Then
+        Err.Raise 5, "CheckSortRows", "Expected: " & expected & " / Actual: " & actual
+    End If
+
+    Debug.Print "SortRows: PASS [" & actual & "]"
+
+End Sub
