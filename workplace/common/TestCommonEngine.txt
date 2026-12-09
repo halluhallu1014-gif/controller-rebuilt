@@ -1,0 +1,129 @@
+Option Explicit
+
+Public Sub TestCommonEngine()
+    Dim book As Workbook
+    Dim sheet As Worksheet
+    Dim data As Variant
+    Dim result As Variant
+    Dim records As Object
+    Dim columns As Object
+    Dim rows As Object
+    Dim stage As String
+    Dim passCount As Long
+    On Error GoTo Failed
+
+    Set book = Workbooks.Add(xlWBATWorksheet)
+    Set sheet = book.Worksheets(1)
+    sheet.Range("A1:C1").Value2 = Array("ID", "Name", "Status")
+    sheet.Range("A2:C2").Value2 = Array("K1", "Tanaka", "Done")
+    sheet.Range("A3:C3").Value2 = Array("K2", "Sato", "Pending")
+    stage = "ReadTable"
+    data = ReadTable(book, sheet.Name, "A1")
+    CheckTest UBound(data, 1) = 3 And UBound(data, 2) = 3 And data(3, 2) = "Sato"
+    passCount = passCount + 1
+    Debug.Print stage & ": PASS"
+
+    stage = "TableToDictionary"
+    Set records = TableToDictionary(data, "ID")
+    CheckTest records.Count = 2 And records("K2")("Name") = "Sato"
+    passCount = passCount + 1
+    Debug.Print stage & ": PASS"
+
+    stage = "ReadRange"
+    result = ReadRange(sheet.Range("B3"))
+    CheckTest UBound(result, 1) = 1 And UBound(result, 2) = 1 And result(1, 1) = "Sato"
+    result = ReadRange(sheet.Range("A1:C3"))
+    CheckTest UBound(result, 1) = 3 And result(3, 2) = "Sato"
+    passCount = passCount + 1
+    Debug.Print stage & ": PASS"
+
+    stage = "WriteRange"
+    WriteRange sheet.Range("E1"), data
+    result = sheet.Range("E1:G3").Value2
+    CheckTest result(1, 1) = "ID" And result(3, 2) = "Sato" And result(3, 3) = "Pending"
+    passCount = passCount + 1
+    Debug.Print stage & ": PASS"
+
+    stage = "ExtractRows"
+    result = ExtractRows(data, Array(3, 2))
+    CheckTest UBound(result, 1) = 2 And UBound(result, 2) = 3 And result(1, 2) = "Sato" And result(2, 2) = "Tanaka"
+    passCount = passCount + 1
+    Debug.Print stage & ": PASS"
+
+    stage = "ExtractColumns"
+    result = ExtractColumns(data, Array(3, 1))
+    CheckTest UBound(result, 1) = 3 And UBound(result, 2) = 2 And result(1, 1) = "Status" And result(3, 2) = "K2"
+    passCount = passCount + 1
+    Debug.Print stage & ": PASS"
+
+    stage = "BuildColumnIndex"
+    Set columns = BuildColumnIndex(data)
+    CheckTest columns.Count = 3 And columns("Name") = 2
+    passCount = passCount + 1
+    Debug.Print stage & ": PASS"
+
+    stage = "BuildRowIndex"
+    Set rows = BuildRowIndex(data, "ID")
+    CheckTest rows.Count = 2 And rows("K2") = 3 And data(rows("K2"), columns("Name")) = "Sato"
+    passCount = passCount + 1
+    Debug.Print stage & ": PASS"
+
+    book.Close SaveChanges:=False
+    Set book = Nothing
+    Debug.Print passCount & "/8 PASS"
+    Exit Sub
+Failed:
+    Debug.Print stage & ": FAIL " & Err.Number & " / " & Err.Description
+    On Error Resume Next
+    If Not book Is Nothing Then book.Close SaveChanges:=False
+End Sub
+
+Private Sub CheckTest(ByVal isValid As Boolean)
+    If Not isValid Then Err.Raise 5, "CheckTest", "Unexpected result"
+End Sub
+
+Public Sub TestSharePointOpenClose()
+    Dim data As Variant
+    Dim settings As Object
+    Dim record As Object
+    Dim fileId As Variant
+    Dim book As Workbook
+    Dim stage As String
+    Dim passed As Long
+    Dim failed As Long
+    Dim skipped As Long
+    data = ReadTable(ThisWorkbook, "Address", "A1")
+    Set settings = TableToDictionary(data, "識別名")
+    For Each fileId In settings.Keys
+        Set record = settings(fileId)
+        Debug.Print String$(40, "-")
+        Debug.Print fileId
+        If Len(Trim$(CStr(record("フォルダURL")))) = 0 Or Len(Trim$(CStr(record("ファイル名")))) = 0 Then
+            skipped = skipped + 1
+            Debug.Print "SKIP: 未設定"
+        Else
+            On Error GoTo FailedFile
+            stage = "OpenFile"
+            Set book = OpenFile(CStr(record("フォルダURL")), CStr(record("ファイル名")), True)
+            CheckTest book.ReadOnly
+            Debug.Print "OpenFile: PASS"
+            stage = "CloseFile"
+            CloseFile book, False
+            CheckTest (book Is Nothing)
+            passed = passed + 1
+            Debug.Print "CloseFile: PASS"
+            On Error GoTo 0
+        End If
+ContinueLoop:
+    Next fileId
+    Debug.Print "PASS: " & passed & " / FAIL: " & failed & " / SKIP: " & skipped
+    Exit Sub
+FailedFile:
+    failed = failed + 1
+    Debug.Print stage & ": FAIL " & Err.Number & " / " & Err.Description
+    On Error Resume Next
+    If Not book Is Nothing Then CloseFile book, False
+    On Error GoTo 0
+    If Not book Is Nothing Then Exit Sub
+    Resume ContinueLoop
+End Sub
