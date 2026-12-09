@@ -1,0 +1,88 @@
+Public Sub TestFindChanges()
+
+    Dim oldRecord As Object
+    Dim newRecord As Object
+    Dim result As Variant
+    Dim oldData As Variant
+    Dim newData As Variant
+    Dim oldTable As Object
+    Dim newTable As Object
+
+    Set oldRecord = CreateObject("Scripting.Dictionary")
+    Set newRecord = CreateObject("Scripting.Dictionary")
+
+    oldRecord.Add "Status", "Pending"
+    oldRecord.Add "Number", Empty
+    newRecord.Add "Number", Empty
+    newRecord.Add "Status", "Pending"
+
+    result = FindChanges(oldRecord, newRecord)
+    CheckChangeTest IsEmpty(result), "Identical records / column order"
+
+    newRecord("Status") = "Done"
+    result = FindChanges(oldRecord, newRecord)
+    CheckChangeTest (UBound(result, 1) = 1 And result(1, 1) = "Status" And _
+        result(1, 2) = "Pending" And result(1, 3) = "Done"), "One change"
+
+    newRecord("Number") = "001"
+    result = FindChanges(oldRecord, newRecord)
+    CheckChangeTest (UBound(result, 1) = 2), "Two changes"
+
+    result = FindChanges(oldRecord, newRecord, Array("Number"))
+    CheckChangeTest (UBound(result, 1) = 1 And result(1, 1) = "Number" And _
+        IsEmpty(result(1, 2)) And result(1, 3) = "001"), "Selected fields"
+
+    newRecord("Number") = ""
+    result = FindChanges(oldRecord, newRecord, Array("Number"))
+    CheckChangeTest IsEmpty(result), "Empty and empty string"
+
+    oldRecord("Number") = "001"
+    newRecord("Number") = 1
+    result = FindChanges(oldRecord, newRecord, Array("Number"))
+    CheckChangeTest Not IsEmpty(result), "Text and number"
+
+    oldRecord("Number") = 1
+    newRecord("Number") = 1#
+    result = FindChanges(oldRecord, newRecord, Array("Number"))
+    CheckChangeTest IsEmpty(result), "Numeric types"
+
+    oldRecord("Number") = DateSerial(2026, 12, 9)
+    newRecord("Number") = CDbl(oldRecord("Number"))
+    result = FindChanges(oldRecord, newRecord, Array("Number"))
+    CheckChangeTest IsEmpty(result), "Date serial"
+
+    oldRecord("Number") = CVErr(xlErrNA)
+    newRecord("Number") = CVErr(xlErrNA)
+    result = FindChanges(oldRecord, newRecord, Array("Number"))
+    CheckChangeTest IsEmpty(result), "Same errors"
+
+    newRecord("Number") = CVErr(xlErrValue)
+    result = FindChanges(oldRecord, newRecord, Array("Number"))
+    CheckChangeTest Not IsEmpty(result), "Different errors"
+
+    oldRecord("Number") = "ABC"
+    newRecord("Number") = "abc"
+    result = FindChanges(oldRecord, newRecord, Array("Number"))
+    CheckChangeTest Not IsEmpty(result), "Case change"
+
+    ReDim oldData(1 To 2, 1 To 2)
+    ReDim newData(1 To 2, 1 To 2)
+    oldData(1, 1) = "ID": oldData(1, 2) = "Status"
+    oldData(2, 1) = "001": oldData(2, 2) = "Pending"
+    newData(1, 1) = "Status": newData(1, 2) = "ID"
+    newData(2, 1) = "Done": newData(2, 2) = "001"
+    Set oldTable = TableToDictionary(oldData)
+    Set newTable = TableToDictionary(newData)
+    result = FindChanges(oldTable("001"), newTable("001"))
+    CheckChangeTest (UBound(result, 1) = 1 And result(1, 1) = "Status"), "Integration"
+
+    Debug.Print "12/12 PASS"
+
+End Sub
+
+Private Sub CheckChangeTest(ByVal isPassed As Boolean, ByVal label As String)
+
+    If Not isPassed Then Err.Raise 5, "TestFindChanges", label & ": FAIL"
+    Debug.Print label & ": PASS"
+
+End Sub
