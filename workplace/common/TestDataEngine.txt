@@ -1,0 +1,80 @@
+Public Sub TestDataEngine()
+
+    Dim expected As Double
+    Dim key As String
+    Dim index As Object
+
+    expected = CDbl(DateSerial(2026, 12, 9))
+
+    CheckDataEngine NormalizeDate("2026/12/9") = expected, "Western date"
+    CheckDataEngine NormalizeDate("２０２６年１２月９日") = expected, "Full-width date"
+    CheckDataEngine NormalizeDate("20261209") = expected, "Compact date"
+    CheckDataEngine NormalizeDate("令和8年12月9日") = expected, "Japanese era"
+    CheckDataEngine NormalizeDate("R8.12.9") = expected, "Era abbreviation"
+    CheckDataEngine NormalizeDate("平成元年1月8日") = CDbl(DateSerial(1989, 1, 8)), "First era year"
+    CheckDataEngine NormalizeDate(expected + 0.5) = expected, "Serial with time"
+    CheckDataEngine NormalizeDate(CDate(expected)) = expected, "Date type"
+    CheckDataEngine IsEmpty(NormalizeDate("")), "Blank date"
+    CheckDataEngine NormalizeDate("1900/1/1") = 1, "Early Excel date"
+    CheckDataEngine RejectDataInput("DATE", "2026/2/30"), "Invalid calendar date"
+    CheckDataEngine RejectDataInput("DATE", "平成31年5月1日"), "Invalid era boundary"
+    CheckDataEngine RejectDataInput("DATE", 60), "Invalid serial"
+
+    CheckDataEngine NormalizeText("　ＡＢＣ１２３　") = "ABC123", "ASCII width"
+    CheckDataEngine NormalizeText(" A" & vbCrLf & vbTab & " B ") = "A B", "Whitespace"
+    CheckDataEngine NormalizeText("田中カナ") = "田中カナ", "Japanese text"
+    CheckDataEngine NormalizeText("００００１") = "00001", "Leading zero"
+    CheckDataEngine NormalizeText(Empty) = "", "Blank text"
+
+    CheckDataEngine NormalizeNumber("１，２３４．５") = 1234.5, "Full-width number"
+    CheckDataEngine NormalizeNumber("-1,234.5") = -1234.5, "Negative number"
+    CheckDataEngine NormalizeNumber(12.5) = 12.5, "Numeric input"
+    CheckDataEngine IsEmpty(NormalizeNumber(" ")), "Blank number"
+    CheckDataEngine RejectDataInput("NUMBER", "12,34"), "Invalid grouping"
+    CheckDataEngine RejectDataInput("NUMBER", "12abc"), "Invalid number"
+    CheckDataEngine RejectDataInput("NUMBER", True), "Boolean rejection"
+
+    key = BuildCompositeKey(Array("001", "00001"))
+    CheckDataEngine key = BuildCompositeKey(Array("001", "00001")), "Repeatable key"
+    CheckDataEngine key <> BuildCompositeKey(Array("001", "00002")), "Different field"
+    CheckDataEngine BuildCompositeKey(Array("a:b", "c")) <> BuildCompositeKey(Array("a", "b:c")), "No separator collision"
+    CheckDataEngine BuildCompositeKey(Array("001")) <> BuildCompositeKey(Array("1")), "Leading zeros in key"
+    CheckDataEngine BuildCompositeKey(Array("1")) <> BuildCompositeKey(Array(1)), "Key type distinction"
+    CheckDataEngine BuildCompositeKey(Array("a", "b")) <> BuildCompositeKey(Array("b", "a")), "Key order"
+    CheckDataEngine Len(BuildCompositeKey(Array("a", "b", "c", "d", "e"))) > 0, "Five fields"
+    CheckDataEngine RejectDataInput("KEY", ""), "Blank key rejection"
+
+    Set index = CreateObject("Scripting.Dictionary")
+    index.CompareMode = vbTextCompare
+    index.Add BuildCompositeKey(Array("ABC")), 1
+    CheckDataEngine Not index.Exists(BuildCompositeKey(Array("abc"))), "Case-safe dictionary key"
+
+    Debug.Print "34/34 PASS"
+
+End Sub
+
+Private Sub CheckDataEngine(ByVal isPassed As Boolean, ByVal label As String)
+
+    If Not isPassed Then Err.Raise 5, "TestDataEngine", label & ": FAIL"
+    Debug.Print label & ": PASS"
+
+End Sub
+
+Private Function RejectDataInput(ByVal kind As String, ByVal value As Variant) As Boolean
+
+    Dim result As Variant
+
+    On Error GoTo Rejected
+
+    Select Case kind
+        Case "DATE": result = NormalizeDate(value)
+        Case "NUMBER": result = NormalizeNumber(value)
+        Case "KEY": result = BuildCompositeKey(Array(value))
+    End Select
+
+    Exit Function
+
+Rejected:
+    RejectDataInput = (Err.Number = 5)
+
+End Function
