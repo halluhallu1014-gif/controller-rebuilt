@@ -1,0 +1,68 @@
+Option Explicit
+
+Public Sub TestFindRows()
+
+    Dim data As Variant
+    Dim result As Variant
+    Dim rows As Variant
+
+    ReDim data(1 To 5, 1 To 4)
+    data(1, 1) = "Name": data(1, 2) = "Branch"
+    data(1, 3) = "Status": data(1, 4) = "Days"
+    data(2, 1) = "Alpha": data(2, 2) = "A": data(2, 4) = 10
+    data(3, 1) = "Beta": data(3, 2) = "B": data(3, 3) = "Done": data(3, 4) = 20
+    data(4, 1) = "Alphabet": data(4, 2) = "A": data(4, 4) = 30
+    data(5, 1) = "Gamma": data(5, 2) = "C": data(5, 3) = "Done": data(5, 4) = 40
+
+    CheckFindRows data, Array(Array("Branch", "EQ", "A")), True, "2,4"
+    CheckFindRows data, Array(Array("Branch", "NE", "A")), True, "3,5"
+    CheckFindRows data, Array(Array("Name", "Contains", "alpha")), True, "2,4"
+    CheckFindRows data, Array(Array("Name", "StartsWith", "Al")), True, "2,4"
+    CheckFindRows data, Array(Array("Name", "EndsWith", "bet")), True, "4"
+    CheckFindRows data, Array(Array("Status", "Blank", "")), True, "2,4"
+    CheckFindRows data, Array(Array("Status", "NotBlank", "")), True, "3,5"
+    CheckFindRows data, Array(Array("Days", "GT", 20)), True, "4,5"
+    CheckFindRows data, Array(Array("Days", "GE", 20)), True, "3,4,5"
+    CheckFindRows data, Array(Array("Days", "LT", 20)), True, "2"
+    CheckFindRows data, Array(Array("Days", "LE", 20)), True, "2,3"
+    CheckFindRows data, Array(Array("Branch", "EQ", "A"), Array("Days", "GE", 20)), True, "4"
+    CheckFindRows data, Array(Array("Branch", "EQ", "A"), Array("Days", "GE", 20)), False, "2,3,4,5"
+    CheckFindRows data, Array(Array("Branch", "EQ", "Z")), True, ""
+
+    rows = FindRows(data, Array(Array("Branch", "EQ", "A")))
+    result = ExtractRows(data, rows)
+    If UBound(result, 1) <> 2 Or result(2, 1) <> "Alphabet" Then
+        Err.Raise 5, "TestFindRows", "Extraction failed"
+    End If
+
+    Debug.Print "ExtractRows integration: PASS"
+    Debug.Print "15/15 PASS"
+
+End Sub
+
+Private Sub CheckFindRows( _
+    ByRef data As Variant, _
+    ByVal conditions As Variant, _
+    ByVal matchAll As Boolean, _
+    ByVal expected As String)
+
+    Dim rows As Variant
+    Dim row As Variant
+    Dim actual As String
+
+    rows = FindRows(data, conditions, matchAll)
+
+    If Not IsEmpty(rows) Then
+        For Each row In rows
+            If Len(actual) > 0 Then actual = actual & ","
+            actual = actual & CStr(row)
+        Next row
+    End If
+
+    If actual <> expected Then
+        Err.Raise 5, "CheckFindRows", "Expected: " & expected & " / Actual: " & actual
+    End If
+
+    Debug.Print "FindRows: PASS [" & actual & "]"
+
+End Sub
