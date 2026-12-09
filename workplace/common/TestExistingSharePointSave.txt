@@ -1,0 +1,140 @@
+Public Sub TestExistingSharePointSave()
+
+    Dim folderPath As String
+    Dim fileName As String
+    Dim sheetName As String
+    Dim cellAddress As String
+    Dim book As Workbook
+    Dim target As Range
+    Dim original As Variant
+    Dim data As Variant
+    Dim actual As Variant
+    Dim token As String
+    Dim stage As String
+    Dim needsRestore As Boolean
+    Dim errorText As String
+    Dim restoreText As String
+    Dim started As Single
+
+    folderPath = Trim$(InputBox("試験用ファイルのSharePointフォルダURL"))
+    If Len(folderPath) = 0 Then Exit Sub
+
+    If LCase$(Left$(folderPath, 8)) <> "https://" Or _
+       InStr(folderPath, "?") > 0 Or InStr(folderPath, "#") > 0 Then
+        MsgBox "直接HTTPSフォルダURLを指定してください。", vbExclamation
+        Exit Sub
+    End If
+
+    fileName = Trim$(InputBox("試験用ファイル名（拡張子を含む）"))
+    If Len(fileName) = 0 Then Exit Sub
+
+    If LCase$(Right$(fileName, 5)) <> ".xlsx" Or _
+       InStr(fileName, "/") > 0 Or InStr(fileName, "\") > 0 Or _
+       InStr(fileName, "?") > 0 Or InStr(fileName, "#") > 0 Then
+        MsgBox "試験用.xlsxファイル名を指定してください。", vbExclamation
+        Exit Sub
+    End If
+
+    sheetName = InputBox("試験対象シート名")
+    If Len(sheetName) = 0 Then Exit Sub
+
+    cellAddress = Trim$(InputBox("試験対象の空白セル（1セルのみ）", , "A1"))
+    If Len(cellAddress) = 0 Then Exit Sub
+
+    If MsgBox("試験専用ファイルであることを確認してください。" & vbCrLf & _
+        folderPath & vbCrLf & fileName & vbCrLf & sheetName & "!" & cellAddress & vbCrLf & _
+        "空白セルに試験値を書き込み、保存後に復元します。", _
+        vbOKCancel + vbExclamation) <> vbOK Then Exit Sub
+
+    On Error GoTo Failed
+
+    Debug.Print String$(45, "-")
+    Debug.Print "EXISTING SHAREPOINT SAVE TEST"
+    started = Timer
+
+    stage = "Open writable"
+    Set book = OpenFile(folderPath, fileName, False)
+    Debug.Print stage & ": PASS"
+
+    stage = "Validate target"
+    Set target = book.Worksheets(sheetName).Range(cellAddress)
+    If target.Areas.Count <> 1 Or target.CountLarge <> 1 Then
+        Err.Raise 5, , "Specify exactly one cell."
+    End If
+    If target.MergeCells Or target.HasFormula Then
+        Err.Raise 5, , "Merged cells and formulas are not allowed."
+    End If
+    If target.Worksheet.ProtectContents Then
+        Err.Raise 5, , "Protected sheet."
+    End If
+    original = ReadRange(target)
+    If Not IsEmpty(original(1, 1)) Then
+        Err.Raise 5, , "Select an unused blank cell."
+    End If
+    cellAddress = target.Address
+    Debug.Print stage & ": PASS"
+
+    stage = "Write"
+    token = "COMMON_TEST_" & Format$(Now, "yyyymmdd_hhnnss") & "_" & CStr(CLng(Timer * 1000))
+    ReDim data(1 To 1, 1 To 1)
+    data(1, 1) = token
+    needsRestore = True
+    WriteRange target, data
+    actual = ReadRange(target)
+    If CStr(actual(1, 1)) <> token Then Err.Raise 5, , "Write mismatch."
+    Set target = Nothing
+    Debug.Print stage & ": PASS"
+
+    stage = "Save and close"
+    CloseFile book, True
+    Debug.Print stage & ": PASS"
+
+    stage = "Reopen and verify"
+    Set book = OpenFile(folderPath, fileName, True)
+    actual = ReadRange(book.Worksheets(sheetName).Range(cellAddress))
+    If CStr(actual(1, 1)) <> token Then Err.Raise 5, , "Saved value mismatch."
+    CloseFile book
+    Debug.Print stage & ": PASS"
+
+    stage = "Restore and save"
+    Set book = OpenFile(folderPath, fileName, False)
+    Set target = book.Worksheets(sheetName).Range(cellAddress)
+    actual = ReadRange(target)
+    If CStr(actual(1, 1)) <> token Then Err.Raise 5, , "Unexpected value; restoration stopped."
+    target.ClearContents
+    Set target = Nothing
+    CloseFile book, True
+    Debug.Print stage & ": PASS"
+
+    stage = "Verify restoration"
+    Set book = OpenFile(folderPath, fileName, True)
+    actual = ReadRange(book.Worksheets(sheetName).Range(cellAddress))
+    If Not IsEmpty(actual(1, 1)) Then Err.Raise 5, , "Restoration mismatch."
+    CloseFile book
+    needsRestore = False
+    Debug.Print stage & ": PASS"
+
+    Debug.Print "SHAREPOINT SAVE: 7/7 PASS"
+    Debug.Print "TOTAL: " & Format$((CDbl(Timer) - started + 86400#) - _
+        86400# * Int((CDbl(Timer) - started + 86400#) / 86400#), "0.000") & " s"
+    Exit Sub
+
+Failed:
+    errorText = Err.Description
+    Set target = Nothing
+    On Error Resume Next
+    If Not book Is Nothing Then book.Close SaveChanges:=False
+    Set book = Nothing
+    On Error GoTo 0
+
+    Debug.Print stage & ": FAIL / " & errorText
+    If needsRestore Then
+        restoreText = "試験値が残っている可能性があります。" & vbCrLf & _
+            "対象セル: " & sheetName & "!" & cellAddress & vbCrLf & _
+            "試験値: " & token
+        Debug.Print restoreText
+    End If
+
+    MsgBox stage & ": FAIL" & vbCrLf & errorText & vbCrLf & restoreText, vbExclamation
+
+End Sub
