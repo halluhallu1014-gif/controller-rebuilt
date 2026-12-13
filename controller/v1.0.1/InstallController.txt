@@ -1,0 +1,212 @@
+﻿Option Explicit
+
+Private Const RELEASE As String = "1.0.1"
+Private Const RAW_REVISION As String = "139255405647caf3c0ffac7ab698fa04fbfc3f66"
+Private Const RAW_ROOT As String = "https://raw.githubusercontent.com/halluhallu1014-gif/controller-rebuilt/"
+Private Const RELEASE_PROPERTY As String = "LedgerSystemRelease"
+
+Public Sub InstallController()
+    Dim book As Workbook, project As Object, part As Object, files As Variant, file As Variant
+    Dim fs As Object, staging As String, name As String, candidate As String, installed As New Collection
+    Dim report As String, remaining As String, alreadyInstalled As Boolean
+    On Error GoTo Failed
+    files = ReleaseFiles()
+    Set book = ThisWorkbook
+    If Len(book.Path) = 0 Or book.FileFormat <> xlOpenXMLWorkbookMacroEnabled Or book.ReadOnly Then _
+        Err.Raise 5, , "保存済みで書込み可能な .xlsm を使用してください。"
+    CheckSourceEncoding
+    Set project = book.VBProject
+    If project.Protection <> 0 Then Err.Raise 5, , "VBAプロジェクトがロックされています。"
+    alreadyInstalled = ReleaseIsPresent(book, project, files)
+    If alreadyInstalled Then
+        CreateLedgerSettings book
+        MsgBox "導入済み " & RELEASE & "。部品の重複追加はありません。", vbInformation, "Controller"
+        Exit Sub
+    End If
+    Set fs = CreateObject("Scripting.FileSystemObject")
+    candidate = fs.BuildPath(fs.GetSpecialFolder(2).Path, "LedgerSys-" & fs.GetTempName())
+    fs.CreateFolder candidate
+    staging = candidate
+    For Each file In files
+        DownloadReleaseFile CStr(file), fs.BuildPath(staging, CStr(file))
+    Next file
+    For Each file In files
+        If Right$(CStr(file), 4) <> ".frx" Then
+            name = Left$(CStr(file), Len(CStr(file)) - 4)
+            Set part = project.VBComponents.Import(fs.BuildPath(staging, CStr(file)))
+            installed.Add part
+            If part.Name <> name Or part.Type <> ReleaseComponentType(CStr(file)) Then _
+                Err.Raise 5, , "取り込み形式または部品名の不一致 " & CStr(file)
+            report = report & " " & name
+        End If
+    Next file
+    CreateLedgerSettings book
+    book.CustomDocumentProperties.Add RELEASE_PROPERTY, False, 4, RELEASE & " " & RAW_REVISION
+    DeleteInstallCache fs, staging
+    MsgBox "導入成功 " & RELEASE & vbCrLf & "導入部品" & report & vbCrLf & _
+           "設定入力後に StartController を実行してください。ブックを保存してください。", vbInformation, "Controller"
+    Exit Sub
+Failed:
+    Dim reason As String
+    reason = Err.Description
+    remaining = RollBackInstall(project, installed)
+    DeleteInstallCache fs, staging
+    MsgBox "導入中止 " & reason & vbCrLf & "今回取り込んだ部品" & report & vbCrLf & _
+           "未導入部品" & MissingReleaseComponents(project, files) & vbCrLf & _
+           "今回の残存部品" & remaining & vbCrLf & "既存部品と設定の内容は保持しました。", vbExclamation, "Controller"
+End Sub
+
+Private Function ReleaseFiles() As Variant
+    ReleaseFiles = Array("CommonEngine.bas", "DataEngine.bas", "SearchEngine.bas", "SortEngine.bas", "ChangeEngine.bas", _
+        "LedgerGroupOne.bas", "LedgerGroupTwo.bas", "LedgerExtractPresets.bas", "LedgerUpdatePlanning.bas", _
+        "LedgerUpdateCommit.bas", "LedgerPlanRows.cls", "LedgerTransfer.bas", "LedgerSafety.bas", _
+        "LedgerSafetyStore.bas", "LedgerSafetyBackup.bas", "LedgerSafetyRecovery.bas", "LedgerSystem.bas", _
+        "ExtendedListBox.cls", "ExtendedListBoxLabel.cls", "LedgerMain.frm", "LedgerMain.frx", "LedgerProduction.bas")
+End Function
+
+Private Function ReleaseIsPresent(ByVal book As Workbook, ByVal project As Object, ByVal files As Variant) As Boolean
+    Dim version As String, file As Variant, part As Object, name As String, isCurrent As Boolean
+    On Error Resume Next
+    version = CStr(book.CustomDocumentProperties(RELEASE_PROPERTY).Value)
+    On Error GoTo 0
+    isCurrent = (version = RELEASE & " " & RAW_REVISION)
+    If Len(version) > 0 And Not isCurrent Then Err.Raise 5, , "別バージョンが導入済みです。"
+    For Each file In files
+        If Right$(CStr(file), 4) <> ".frx" Then
+            name = Left$(CStr(file), Len(CStr(file)) - 4)
+            Set part = Nothing
+            On Error Resume Next
+            Set part = project.VBComponents.Item(name)
+            On Error GoTo 0
+            If isCurrent Then
+                If part Is Nothing Then Err.Raise 5, , "導入済み部品が見つかりません " & name
+                If part.Type <> ReleaseComponentType(CStr(file)) Then Err.Raise 5, , "部品の種類が異なります " & name
+            ElseIf Not part Is Nothing Then
+                Err.Raise 5, , "同名の既存部品があるため停止しました " & name
+            End If
+        End If
+    Next file
+    ReleaseIsPresent = isCurrent
+End Function
+
+Private Function MissingReleaseComponents(ByVal project As Object, ByVal files As Variant) As String
+    Dim file As Variant, part As Object, name As String
+    If project Is Nothing Then
+        MissingReleaseComponents = " 確認できません（VBAプロジェクトへアクセス不可）"
+        Exit Function
+    End If
+    For Each file In files
+        If Right$(CStr(file), 4) <> ".frx" Then
+            name = Left$(CStr(file), Len(CStr(file)) - 4)
+            Set part = Nothing
+            On Error Resume Next
+            Set part = project.VBComponents.Item(name)
+            On Error GoTo 0
+            If part Is Nothing Then MissingReleaseComponents = MissingReleaseComponents & " " & name
+        End If
+    Next file
+    If Len(MissingReleaseComponents) = 0 Then MissingReleaseComponents = " なし（既存部品を含む）"
+End Function
+
+Private Function ReleaseComponentType(ByVal file As String) As Long
+    Select Case Right$(file, 4)
+        Case ".bas": ReleaseComponentType = 1
+        Case ".cls": ReleaseComponentType = 2
+        Case ".frm": ReleaseComponentType = 3
+    End Select
+End Function
+
+Private Sub DownloadReleaseFile(ByVal file As String, ByVal destination As String)
+    Dim request As Object, stream As Object, endpoint As String
+    If Len(RAW_REVISION) <> 40 Then Err.Raise 5, , "配布コミットが確定していません。"
+    endpoint = RAW_ROOT & RAW_REVISION & "/controller/v" & RELEASE & "/" & file
+    Set request = CreateObject("MSXML2.ServerXMLHTTP.6.0")
+    request.setTimeouts 10000, 10000, 30000, 30000
+    request.Open "GET", endpoint, False
+    request.Send
+    If request.Status <> 200 Then Err.Raise 5, , file & " の取得に失敗しました。HTTP " & request.Status
+    Set stream = CreateObject("ADODB.Stream")
+    stream.Type = 1
+    stream.Open
+    stream.Write request.responseBody
+    If stream.Size = 0 Then Err.Raise 5, , "空の配布ファイル " & file
+    stream.SaveToFile destination, 1
+    stream.Close
+End Sub
+
+Private Sub CheckSourceEncoding()
+    Dim bytes() As Byte
+    bytes = StrConv(ChrW$(&H7BA1), vbFromUnicode)
+    If UBound(bytes) <> 1 Then Err.Raise 5, , "ソース取込みには日本語 Windows ANSI コードページ 932 が必要です。"
+    If bytes(0) <> &H8A Or bytes(1) <> &HC7 Then Err.Raise 5, , "日本語 Windows ANSI コードページ 932 を確認してください。"
+End Sub
+
+Private Sub CreateLedgerSettings(ByVal book As Workbook)
+    Dim sheet As Worksheet, key As Variant, row As Long
+    Set sheet = NewConfigurationSheet(book, "Address")
+    If Not sheet Is Nothing Then SetHeaders sheet, "識別名|フォルダURL|ファイル名|シート名|ファイルの役割|署名|見出し行|データ開始行"
+    Set sheet = NewConfigurationSheet(book, "Fields")
+    If Not sheet Is Nothing Then SetHeaders sheet, "項目名|管理簿の列|詳細表示先|署への転記可否|項目識別名|" & _
+        "データ変換種別|表示形式|編集可否|照合キー順序|全体への同期可否|週次取込時の更新可否|" & _
+        "週次取込元の項目名|週次取込元の列位置|週次取込必須"
+    Set sheet = NewConfigurationSheet(book, "Operations")
+    If Not sheet Is Nothing Then
+        SetHeaders sheet, "設定|設定値"
+        row = 2
+        For Each key In Array("一覧項目ID", "一覧列幅", "詳細配置項目ID", "登録配置項目ID", "登録必須項目ID", _
+            "抽出日付項目ID", "未済の判定に使う完了日項目ID", "署移送日項目ID", "復元許可項目ID", _
+            "安全管理フォルダURL", "安全管理ファイル名", "復旧情報シート", "操作ログシート", "変更ログシート", _
+            "バックアップシート", "バックアップ追加シート", "バックアップ保持方式", "カレンダーマクロ")
+            sheet.Cells(row, 1).Value2 = key
+            row = row + 1
+        Next key
+    End If
+    Set sheet = NewConfigurationSheet(book, "Operators")
+    If Not sheet Is Nothing Then SetHeaders sheet, "Windowsアカウント|操作者ID|職員区分|書込み許可管理簿ID|復元許可"
+    Set sheet = NewConfigurationSheet(book, "ExtractPresets")
+    If Not sheet Is Nothing Then SetHeaders sheet, "ID|Name|DateFieldId|FromDate|ToDate|ElapsedDays|BaseDate|Office|Sort"
+    Set sheet = NewConfigurationSheet(book, "LedgerDrafts")
+    If Not sheet Is Nothing Then SetHeaders sheet, "SubmissionId|FieldId|Value"
+End Sub
+
+Private Function NewConfigurationSheet(ByVal book As Workbook, ByVal name As String) As Worksheet
+    Dim existing As Object, sheet As Worksheet
+    For Each existing In book.Sheets
+        If StrComp(existing.Name, name, vbTextCompare) = 0 Then
+            If Not TypeOf existing Is Worksheet Then Err.Raise 5, , "設定名がワークシート以外と重複 " & name
+            Exit Function
+        End If
+    Next existing
+    Set sheet = book.Worksheets.Add(After:=book.Sheets(book.Sheets.Count))
+    sheet.Name = name
+    Set NewConfigurationSheet = sheet
+End Function
+
+Private Sub SetHeaders(ByVal sheet As Worksheet, ByVal text As String)
+    Dim field As Variant, column As Long
+    For Each field In Split(text, "|")
+        column = column + 1
+        sheet.Cells(1, column).Value2 = field
+    Next field
+    sheet.Rows(1).Font.Bold = True
+End Sub
+
+Private Function RollBackInstall(ByVal project As Object, ByVal parts As Collection) As String
+    Dim i As Long, part As Object
+    If project Is Nothing Then Exit Function
+    On Error Resume Next
+    For i = parts.Count To 1 Step -1
+        Set part = parts(i)
+        Err.Clear
+        project.VBComponents.Remove part
+        If Err.Number <> 0 Then RollBackInstall = RollBackInstall & " " & part.Name
+    Next i
+    On Error GoTo 0
+End Function
+
+Private Sub DeleteInstallCache(ByVal fs As Object, ByVal staging As String)
+    If Len(staging) = 0 Or fs Is Nothing Then Exit Sub
+    On Error Resume Next
+    If fs.FolderExists(staging) Then fs.DeleteFolder staging, True
+    On Error GoTo 0
+End Sub
