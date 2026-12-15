@@ -1,0 +1,402 @@
+Option Explicit
+
+Public Sub CorrectControllerStartup()
+    MsgBox ApplyStartupFix(), vbInformation, "Controller v1.0.1"
+End Sub
+
+Private Function ApplyStartupFix() As String
+    Dim names As Variant, original(0 To 3) As String, revised(0 To 3) As String
+    Dim units(0 To 3) As Object, i As Long, changed As Long, a As String, z As String, reason As String
+    Dim touched As New Collection, c As Variant, counts As String
+    On Error GoTo Failed
+    If ThisWorkbook.ReadOnly Or ThisWorkbook.AutoSaveOn Or Not ThisWorkbook.Saved Then Err.Raise 5, , "自動保存を切った編集可能なコピーを保存してから実行してください。"
+    If ThisWorkbook.CustomDocumentProperties("LedgerSystemRelease").Value <> "1.0.1 139255405647caf3c0ffac7ab698fa04fbfc3f66" Then Err.Raise 5, , "対象版が異なります。"
+    names = Array("LedgerProduction", "LedgerGroupOne", "LedgerUpdatePlanning", "LedgerMain")
+    For i = 0 To 3
+        Set units(i) = ThisWorkbook.VBProject.VBComponents(names(i)).CodeModule
+        original(i) = units(i).Lines(1, units(i).CountOfLines)
+        revised(i) = original(i)
+    Next i
+    If InStr(1, original(1), "Public Function UniqueControllerHeaders(", vbTextCompare) Then Err.Raise 5, , "この訂正は適用済みです。"
+    a = "        RequireUpdateFields fields"
+    z = ""
+    SwapStartupBlock revised(0), a, z, CStr(names(0))
+    a = "Private Sub RequireUpdateFields(ByVal fields As Object)"
+    a = a & vbCrLf & "    Dim id As Variant, hasSync As Boolean"
+    a = a & vbCrLf & "    For Each id In fields.keys"
+    a = a & vbCrLf & "        If WriteText(fields(id), ""全体への同期可否"") = ""○"" Then hasSync = True"
+    a = a & vbCrLf & "    Next id"
+    a = a & vbCrLf & "    If Not hasSync Then ConfigurationError ""Fieldsの全体への同期可否"""
+    a = a & vbCrLf & "End Sub"
+    z = ""
+    SwapStartupBlock revised(0), a, z, CStr(names(0))
+    a = "    Set columns = BuildColumnIndex(data)"
+    z = "    Dim numberData As Variant"
+    z = z & vbCrLf & "    Set columns = UniqueControllerHeaders(data)"
+    SwapStartupBlock revised(1), a, z, CStr(names(1))
+    a = "    Set rowsByKey = BuildRowIndex(data, keyHeaders(1))"
+    z = "    numberData = ExtractColumns(data, Array(numberColumn))"
+    z = z & vbCrLf & "    Set rowsByKey = BuildRowIndex(numberData, keyHeaders(1))"
+    SwapStartupBlock revised(1), a, z, CStr(names(1))
+    a = """Missing ledger key column."""
+    z = """番号の見出しが存在しないか重複しています。"""
+    SwapStartupBlock revised(1), a, z, CStr(names(1))
+    a = "Public Function BuildLedgerSnapshot(ByRef data As Variant, ByVal address As Object, _"
+    a = a & vbCrLf & "                                    ByVal keyHeaders As Variant) As Object"
+    z = "Public Function UniqueControllerHeaders(ByRef data As Variant) As Object"
+    z = z & vbCrLf & "    Dim headings As Variant, seen As Object, j As Long, labelText As String"
+    z = z & vbCrLf & "    headings = ExtractRows(data, Array(LBound(data, 1)))"
+    z = z & vbCrLf & "    Set seen = CreateObject(""Scripting.Dictionary"")"
+    z = z & vbCrLf & "    seen.CompareMode = vbTextCompare"
+    z = z & vbCrLf & "    For j = LBound(headings, 2) To UBound(headings, 2)"
+    z = z & vbCrLf & "        labelText = Trim$(CStr(headings(1, j)))"
+    z = z & vbCrLf & "        If Len(labelText) > 0 Then"
+    z = z & vbCrLf & "            If seen.Exists(labelText) Then"
+    z = z & vbCrLf & "                headings(1, seen(labelText)) = Empty"
+    z = z & vbCrLf & "                headings(1, j) = Empty"
+    z = z & vbCrLf & "            Else"
+    z = z & vbCrLf & "                seen.Add labelText, j"
+    z = z & vbCrLf & "            End If"
+    z = z & vbCrLf & "        End If"
+    z = z & vbCrLf & "    Next j"
+    z = z & vbCrLf & "    Dim extraCount As Long, physical As String"
+    z = z & vbCrLf & "    For j = 1 To UBound(headings, 2)"
+    z = z & vbCrLf & "        If Trim$(CStr(data(LBound(data, 1), j))) = ""追加項目"" Then extraCount = extraCount + 1"
+    z = z & vbCrLf & "    Next j"
+    z = z & vbCrLf & "    If extraCount = 3 Then"
+    z = z & vbCrLf & "        For j = 1 To UBound(headings, 2)"
+    z = z & vbCrLf & "            If Trim$(CStr(data(LBound(data, 1), j))) = ""追加項目"" Then"
+    z = z & vbCrLf & "                physical = Split(ThisWorkbook.Worksheets(""Fields"").Cells(1, j).Address(False, False), ""1"")(0)"
+    z = z & vbCrLf & "                headings(1, j) = ""追加項目["" & physical & ""]"""
+    z = z & vbCrLf & "            End If"
+    z = z & vbCrLf & "        Next j"
+    z = z & vbCrLf & "    End If"
+    z = z & vbCrLf & "    Set UniqueControllerHeaders = BuildColumnIndex(headings)"
+    z = z & vbCrLf & "End Function"
+    z = z & vbCrLf & ""
+    z = z & vbCrLf & "Public Function BuildLedgerSnapshot(ByRef data As Variant, ByVal address As Object, _"
+    z = z & vbCrLf & "                                    ByVal keyHeaders As Variant) As Object"
+    SwapStartupBlock revised(1), a, z, CStr(names(1))
+    a = "            If IsAllowed(field, settingName) Then"
+    z = "            Select Case WriteText(field, settingName)"
+    z = z & vbCrLf & "            Case ""○"", ""◯"", ""〇"""
+    SwapStartupBlock revised(2), a, z, CStr(names(2))
+    a = "                result.Add id, True"
+    a = a & vbCrLf & "            End If"
+    a = a & vbCrLf & "        End If"
+    a = a & vbCrLf & "    Next id"
+    a = a & vbCrLf & "    If result.count = 0 Then Err.Raise PLAN_ERROR, ""AllowedFields"", ""Configure allowed fields: "" & optionName"
+    z = "                result.Add id, True"
+    z = z & vbCrLf & "            End Select"
+    z = z & vbCrLf & "        End If"
+    z = z & vbCrLf & "    Next id"
+    z = z & vbCrLf & "    If result.count = 0 Then Err.Raise PLAN_ERROR, ""AllowedFields"", ""同期対象がありません。Fields「全体への同期可否」で対象項目に○・◯・〇のいずれかを指定してください。"""
+    SwapStartupBlock revised(2), a, z, CStr(names(2))
+    a = "Private Function WeeklyMapping(ByVal fields As Object, ByRef table As Variant) As Object"
+    a = a & vbCrLf & "    Dim mapping As Object"
+    a = a & vbCrLf & "    Dim field As Object"
+    a = a & vbCrLf & "    Dim id As Variant"
+    a = a & vbCrLf & "    Dim header As String"
+    a = a & vbCrLf & "    Dim position As String"
+    a = a & vbCrLf & "    Dim match As Long"
+    a = a & vbCrLf & "    Dim sourceColumns As Object"
+    a = a & vbCrLf & "    Dim first As Long"
+    a = a & vbCrLf & ""
+    a = a & vbCrLf & "    Set mapping = WriteDictionary()"
+    a = a & vbCrLf & "    first = LBound(table, 1)"
+    a = a & vbCrLf & "    For Each id In fields.keys"
+    a = a & vbCrLf & "        Set field = fields(id)"
+    a = a & vbCrLf & "        header = WriteText(field, ""週次取込元の項目名"")"
+    a = a & vbCrLf & "        position = WriteText(field, ""週次取込元の列位置"")"
+    a = a & vbCrLf & "        match = 0"
+    a = a & vbCrLf & "        If Len(position) > 0 Then"
+    a = a & vbCrLf & "            If Len(position) > 3 Or UCase$(position) Like ""*[!A-Z]*"" Then Err.Raise PLAN_ERROR, ""WeeklyMapping"", ""週次取込元の列位置が不正です。"""
+    a = a & vbCrLf & "            With ThisWorkbook.Worksheets(""Fields"")"
+    a = a & vbCrLf & "                match = .range(UCase$(position) & ""1"").column"
+    a = a & vbCrLf & "                If .cells(1, match).address(False, False) <> UCase$(position) & ""1"" Then Err.Raise PLAN_ERROR, ""WeeklyMapping"", ""列を特定できません。"""
+    a = a & vbCrLf & "            End With"
+    a = a & vbCrLf & "            If match > UBound(table, 2) Or match < LBound(table, 2) Then"
+    a = a & vbCrLf & "                Err.Raise PLAN_ERROR, ""WeeklyMapping"", ""Source column is missing: "" & id"
+    a = a & vbCrLf & "            End If"
+    a = a & vbCrLf & "            If Len(header) > 0 Then"
+    a = a & vbCrLf & "                If StrComp(Trim$(CStr(table(first, match))), header, vbTextCompare) <> 0 Then"
+    a = a & vbCrLf & "                    Err.Raise PLAN_ERROR, ""WeeklyMapping"", ""Source position does not match its configured header: "" & id"
+    a = a & vbCrLf & "                End If"
+    a = a & vbCrLf & "            End If"
+    a = a & vbCrLf & "        ElseIf Len(header) > 0 Then"
+    a = a & vbCrLf & "            If sourceColumns Is Nothing Then Set sourceColumns = BuildColumnIndex(table)"
+    a = a & vbCrLf & "            If sourceColumns.Exists(header) Then match = sourceColumns(header)"
+    a = a & vbCrLf & "        End If"
+    a = a & vbCrLf & "        If match > 0 Then"
+    a = a & vbCrLf & "            mapping.Add id, match"
+    a = a & vbCrLf & "        ElseIf IsAllowed(field, ""週次取込必須"") Or (IsRoutingField(CStr(id)) And id <> BRANCH_ID) Then"
+    a = a & vbCrLf & "            Err.Raise PLAN_ERROR, ""WeeklyMapping"", ""Required source header is missing: "" & id"
+    a = a & vbCrLf & "        End If"
+    a = a & vbCrLf & "    Next id"
+    a = a & vbCrLf & "    Set WeeklyMapping = mapping"
+    a = a & vbCrLf & "End Function"
+    z = "Private Function WeeklyMapping(ByVal fields As Object, ByRef table As Variant, _"
+    z = z & vbCrLf & "                               ByVal policy As Object, ByRef warnings As String) As Object"
+    z = z & vbCrLf & "    Dim mapping As Object, field As Object, id As Variant, header As String, position As String"
+    z = z & vbCrLf & "    Dim match As Long, sourceColumns As Object, first As Long, usedPositions As Object"
+    z = z & vbCrLf & "    Dim required As Object, key As Variant, j As Long"
+    z = z & vbCrLf & "    Set required = WriteDictionary()"
+    z = z & vbCrLf & "    For Each key In policy(""RequiredFields"")"
+    z = z & vbCrLf & "        required(CStr(key)) = True"
+    z = z & vbCrLf & "    Next key"
+    z = z & vbCrLf & "    Set mapping = WriteDictionary()"
+    z = z & vbCrLf & "    Set usedPositions = WriteDictionary()"
+    z = z & vbCrLf & "    Set sourceColumns = UniqueControllerHeaders(table)"
+    z = z & vbCrLf & "    first = LBound(table, 1)"
+    z = z & vbCrLf & "    For Each id In fields.keys"
+    z = z & vbCrLf & "        Set field = fields(id)"
+    z = z & vbCrLf & "        header = WriteText(field, ""週次取込元の項目名"")"
+    z = z & vbCrLf & "        position = UCase$(WriteText(field, ""週次取込元の列位置""))"
+    z = z & vbCrLf & "        match = 0"
+    z = z & vbCrLf & "        If Len(position) > 0 Then"
+    z = z & vbCrLf & "            If Len(position) > 3 Or position Like ""*[!A-Z]*"" Then GoTo BadPosition"
+    z = z & vbCrLf & "            On Error GoTo BadPosition"
+    z = z & vbCrLf & "            With ThisWorkbook.Worksheets(""Fields"")"
+    z = z & vbCrLf & "                match = .Range(position & ""1"").Column"
+    z = z & vbCrLf & "                If .Cells(1, match).Address(False, False) <> position & ""1"" Then GoTo BadPosition"
+    z = z & vbCrLf & "            End With"
+    z = z & vbCrLf & "            On Error GoTo 0"
+    z = z & vbCrLf & "            If match > UBound(table, 2) Or match < LBound(table, 2) Then GoTo BadPosition"
+    z = z & vbCrLf & "            If Len(header) > 0 Then"
+    z = z & vbCrLf & "                If StrComp(Trim$(CStr(table(first, match))), header, vbTextCompare) <> 0 Then GoTo BadPosition"
+    z = z & vbCrLf & "            End If"
+    z = z & vbCrLf & "            If header = ""追加項目"" And Not sourceColumns.Exists(""追加項目["" & position & ""]"") Then GoTo BadPosition"
+    z = z & vbCrLf & "            If usedPositions.Exists(position) Then Err.Raise PLAN_ERROR, ""WeeklyMapping"", ""週次取込元の列位置が重複しています。 "" & position & "" / "" & id"
+    z = z & vbCrLf & "            usedPositions.Add position, True"
+    z = z & vbCrLf & "        ElseIf sourceColumns.Exists(header) And header <> ""追加項目"" Then"
+    z = z & vbCrLf & "            match = sourceColumns(header)"
+    z = z & vbCrLf & "        ElseIf Len(header) > 0 Then"
+    z = z & vbCrLf & "            For j = LBound(table, 2) To UBound(table, 2)"
+    z = z & vbCrLf & "                If StrComp(Trim$(CStr(table(first, j))), header, vbTextCompare) = 0 Then"
+    z = z & vbCrLf & "                    Err.Raise PLAN_ERROR, ""WeeklyMapping"", ""週次取込元「"" & header & ""」は同名列です。現行の列位置が必要です。 "" & id"
+    z = z & vbCrLf & "                End If"
+    z = z & vbCrLf & "            Next j"
+    z = z & vbCrLf & "            If required.Exists(id) Or IsAllowed(field, ""週次取込必須"") Or IsRoutingField(CStr(id)) Then"
+    z = z & vbCrLf & "                Err.Raise PLAN_ERROR, ""WeeklyMapping"", ""週次取込元の必須・識別列がありません。 "" & header & "" / "" & id"
+    z = z & vbCrLf & "            End If"
+    z = z & vbCrLf & "            warnings = warnings & ""警告「"" & WriteText(field, ""項目名"") & ""」は元データに見出し「"" & header & ""」がないため除外しました。"" & vbCrLf"
+    z = z & vbCrLf & "        ElseIf required.Exists(id) Or IsAllowed(field, ""週次取込必須"") Or (IsRoutingField(CStr(id)) And id <> BRANCH_ID) Then"
+    z = z & vbCrLf & "            Err.Raise PLAN_ERROR, ""WeeklyMapping"", ""週次取込元の必須列が未指定です。 "" & id"
+    z = z & vbCrLf & "        End If"
+    z = z & vbCrLf & "        If match > 0 Then mapping.Add id, match"
+    z = z & vbCrLf & "    Next id"
+    z = z & vbCrLf & "    Set WeeklyMapping = mapping"
+    z = z & vbCrLf & "    Exit Function"
+    z = z & vbCrLf & "BadPosition:"
+    z = z & vbCrLf & "    On Error GoTo 0"
+    z = z & vbCrLf & "    Err.Raise PLAN_ERROR, ""WeeklyMapping"", ""週次取込元の列位置または見出しが一致しません。 "" & id & "" / "" & position & "" / "" & header"
+    z = z & vbCrLf & "End Function"
+    SwapStartupBlock revised(2), a, z, CStr(names(2))
+    a = """Missing header: "" & header"
+    z = """同期元の見出しが存在しないか重複しています。 "" & header"
+    SwapStartupBlock revised(2), a, z, CStr(names(2))
+    a = """BuildCaseJob"", ""Missing destination field: "" & field"
+    z = """ControllerColumn"", ""転記先の見出しが存在しないか重複しています。 "" & id & "" / "" & FieldHeader(plan(""Settings"")(""Fields""), CStr(field))"
+    SwapStartupBlock revised(2), a, z, CStr(names(2))
+    a = """BuildCaseJob"", ""Missing transfer-date column."""
+    z = """ControllerColumn"", ""署移送日の見出しが存在しないか重複しています。 "" & id"
+    SwapStartupBlock revised(2), a, z, CStr(names(2))
+    a = "    candidate.Add ""Jobs"", candidateJobs"
+    a = a & vbCrLf & "    Exit Sub"
+    a = a & vbCrLf & "Invalid:"
+    z = "    candidate.Add ""Jobs"", candidateJobs"
+    z = z & vbCrLf & "    Exit Sub"
+    z = z & vbCrLf & "Invalid:"
+    z = z & vbCrLf & "    If Err.Source = ""ControllerColumn"" Then Err.Raise PLAN_ERROR, ""ControllerColumn"", Err.Description"
+    SwapStartupBlock revised(2), a, z, CStr(names(2))
+    a = "    Set mapping = WeeklyMapping(settings(""Fields""), table)"
+    z = "    Dim weeklyWarnings As String, weeklyPlan As Object"
+    z = z & vbCrLf & "    Set mapping = WeeklyMapping(settings(""Fields""), table, policy, weeklyWarnings)"
+    SwapStartupBlock revised(2), a, z, CStr(names(2))
+    a = "    Set PlanLedgerWeekly = PlanInputs(rows, policy, ""Weekly"")"
+    z = "    Set weeklyPlan = PlanInputs(rows, policy, ""Weekly"")"
+    z = z & vbCrLf & "    If Len(weeklyWarnings) > 0 Then weeklyPlan.Add ""WeeklyWarnings"", weeklyWarnings"
+    z = z & vbCrLf & "    Set PlanLedgerWeekly = weeklyPlan"
+    SwapStartupBlock revised(2), a, z, CStr(names(2))
+    a = "    FieldHeader = WriteText(RequireField(fields, id), ""項目名"")"
+    z = "    FieldHeader = WriteText(RequireField(fields, id), ""項目名"")"
+    z = z & vbCrLf & "    If FieldHeader = ""追加項目"" Then"
+    z = z & vbCrLf & "        Dim slot As String, other As Variant"
+    z = z & vbCrLf & "        slot = UCase$(WriteText(fields(id), ""管理簿の列""))"
+    z = z & vbCrLf & "        FieldHeader = ""追加項目[位置未確定]"""
+    z = z & vbCrLf & "        If Len(slot) = 0 Or Len(slot) > 3 Or slot Like ""*[!A-Z]*"" Then Exit Function"
+    z = z & vbCrLf & "        For Each other In fields.keys"
+    z = z & vbCrLf & "            If other <> id And WriteText(fields(other), ""項目名"") = ""追加項目"" Then"
+    z = z & vbCrLf & "                If UCase$(WriteText(fields(other), ""管理簿の列"")) = slot Then Exit Function"
+    z = z & vbCrLf & "            End If"
+    z = z & vbCrLf & "        Next other"
+    z = z & vbCrLf & "        FieldHeader = ""追加項目["" & slot & ""]"""
+    z = z & vbCrLf & "    End If"
+    SwapStartupBlock revised(2), a, z, CStr(names(2))
+    a = "    SetStatus summary"
+    z = "    If plan.Exists(""WeeklyWarnings"") Then summary = plan(""WeeklyWarnings"") & summary"
+    z = z & vbCrLf & "    SetStatus summary"
+    SwapStartupBlock revised(3), a, z, CStr(names(3))
+
+    counts = FillKnownSettings(touched)
+    For i = 0 To 3
+        changed = i + 1
+        units(i).DeleteLines 1, units(i).CountOfLines
+        units(i).AddFromString revised(i)
+        If StrComp(TrimStartupText(units(i).Lines(1, units(i).CountOfLines)), TrimStartupText(revised(i)), vbTextCompare) <> 0 Then Err.Raise 5, , "書換え後の照合に失敗しました。 " & names(i)
+    Next i
+    ApplyStartupFix = "起動エラー2件と週次取込の任意列判定を訂正しました。訂正用モジュールを削除して保存し、開き直してください。" & vbCrLf & counts
+    Exit Function
+Failed:
+    reason = Err.Description
+    On Error Resume Next
+    For Each c In touched
+        c.ClearContents
+    Next c
+    For i = changed - 1 To 0 Step -1
+        If units(i).CountOfLines > 0 Then units(i).DeleteLines 1, units(i).CountOfLines
+        units(i).AddFromString original(i)
+    Next i
+    ApplyStartupFix = "中止 " & reason & " 保存せず閉じてください。"
+End Function
+
+Private Function TrimStartupText(ByVal value As String) As String
+    Do While Right$(value, 2) = vbCrLf
+        value = Left$(value, Len(value) - 2)
+    Loop
+    TrimStartupText = value
+End Function
+
+Private Sub SwapStartupBlock(ByRef body As String, ByVal oldPart As String, ByVal newPart As String, ByVal unitName As String)
+    Dim pos As Long
+    pos = InStr(1, body, oldPart, vbTextCompare)
+    If pos = 0 Then Err.Raise 5, , "訂正済み版と一致しません。 " & unitName & " " & Left$(oldPart, 50)
+    If InStr(pos + Len(oldPart), body, oldPart, vbTextCompare) > 0 Then Err.Raise 5, , "対象が重複しています。 " & unitName
+    body = Left$(body, pos - 1) & newPart & Mid$(body, pos + Len(oldPart))
+End Sub
+Private Sub SupplySetting(ByVal ws As Worksheet, ByVal row As Long, ByVal heads As Object, ByVal name As String, ByVal value As String, ByVal touched As Collection)
+    Dim cell As Range
+    If Len(value) = 0 Or Not heads.Exists(name) Then Exit Sub
+    Set cell = ws.Cells(row, heads(name))
+    If cell.HasFormula Or Not IsEmpty(cell.Value2) Then Exit Sub
+    cell.Value2 = value
+    touched.Add cell
+End Sub
+
+Private Function FillKnownSettings(ByVal touched As Collection) As String
+    Dim ws As Worksheet, table As Variant, heads As Object, r As Long, key As String, rec As Variant
+    Dim defs As Object, start As Long, role As String, mode As Variant, lookup As String, v As String
+    Set defs = CreateObject("Scripting.Dictionary")
+    defs.CompareMode = vbTextCompare
+    defs.Add "RecordNumber", Array("番号", "Preserve", "番号", "", "")
+    defs.Add "OfficeCode", Array("局署番号", "Preserve", "局署番号", "", "")
+    defs.Add "OfficeName", Array("署名", "Preserve", "署名", "○", "")
+    defs.Add "BusinessCenter", Array("業務センター", "Preserve", "業務センター", "", "")
+    defs.Add "CombinedCaseNumber", Array("共通番号枝番号", "Preserve", "共通番号枝番号", "", "")
+    defs.Add "CommonNumber", Array("共通番号", "Preserve", "共通番号", "○", "")
+    defs.Add "BranchNumber", Array("枝番号", "Preserve", "枝番号", "○", "")
+    defs.Add "TaxType", Array("税目", "Preserve", "税目", "", "")
+    defs.Add "TaxPeriod", Array("年分・事業年度等", "Preserve", "年分・事業年度等", "", "")
+    defs.Add "ApplicationType", Array("申請書種別", "Preserve", "申請書種別", "", "")
+    defs.Add "ApplicationDate", Array("申請日", "Date", "申請日", "", "yyyy/mm/dd")
+    defs.Add "SubmissionMethod", Array("提出形式", "Preserve", "提出形式", "", "")
+    defs.Add "PersonName", Array("氏名法人名", "Preserve", "氏名法人名", "", "")
+    defs.Add "PostalCode", Array("郵便番号", "Preserve", "郵便番号", "", "")
+    defs.Add "TaxAddress", Array("納税地", "Preserve", "納税地", "", "")
+    defs.Add "PhoneNumber", Array("電話番号", "Preserve", "電話番号", "", "")
+    defs.Add "Jurisdiction", Array("所管区分", "Preserve", "所管区分", "", "")
+    defs.Add "InvestigationSectionCode", Array("調査課部番号", "Preserve", "調査課部番号", "", "")
+    defs.Add "InvestigationUnitCode", Array("調査課部門番号", "Preserve", "調査課部門番号", "", "")
+    defs.Add "MergedCorporationCommonNumber", Array("被合併法人共通番号", "Preserve", "被合併法人共通番号", "", "")
+    defs.Add "MergedCorporationBranchNumber", Array("被合併法人枝番号", "Preserve", "被合併法人枝番号", "", "")
+    defs.Add "ApplicationReason", Array("申請又は請求の理由", "Preserve", "申請又は請求の理由", "", "")
+    defs.Add "ProcessingDeadline", Array("処理期限", "Date", "処理期限", "", "yyyy/mm/dd")
+    defs.Add "AssignedOfficer", Array("処理担当者", "Preserve", "処理担当者", "", "")
+    defs.Add "ProcessingCategory", Array("処理区分", "Preserve", "処理区分", "", "")
+    defs.Add "ProcessingDepartment", Array("処理部署", "Preserve", "処理部署", "", "")
+    defs.Add "ProcessingGroup", Array("処理グループ（部門）", "Preserve", "処理グループ（部門）", "", "")
+    defs.Add "OfficeHandoverDate", Array("署引継日", "Date", "署引継日", "", "yyyy/mm/dd")
+    defs.Add "OfficeHandoverReason", Array("署引継理由", "Preserve", "署引継理由", "", "")
+    defs.Add "WithdrawalReceivedDate", Array("取下書収受日", "Date", "取下書収受日", "", "yyyy/mm/dd")
+    defs.Add "ProcessingDate", Array("処理年月日", "Date", "処理年月日", "", "yyyy/mm/dd")
+    defs.Add "EnforcementDate", Array("施行年月日", "Date", "施行年月日", "", "yyyy/mm/dd")
+    defs.Add "ElectronicNotice", Array("電子通知", "Preserve", "電子通知", "", "")
+    defs.Add "InvestigationContact", Array("調査課連絡用", "Preserve", "調査課連絡用", "", "")
+    defs.Add "FalseAccountingFlag", Array("仮装経理フラグ", "Preserve", "仮装経理フラグ", "", "")
+    defs.Add "FalseAccountingFinalProcessingDate", Array("仮装経理に係る最終処理年月日", "Date", "仮装経理に係る最終処理年月日", "", "yyyy/mm/dd")
+    defs.Add "Remarks", Array("摘要", "Preserve", "摘要", "", "")
+    defs.Add "AdditionalFieldOne", Array("追加項目", "Preserve", "追加項目", "", "")
+    defs.Add "AdditionalFieldTwo", Array("追加項目", "Preserve", "追加項目", "", "")
+    defs.Add "AdditionalFieldThree", Array("追加項目", "Preserve", "追加項目", "", "")
+    defs.Add "SourceFile", Array("元ファイル", "Preserve", "", "", "")
+    defs.Add "TransferIn", Array("転入", "Preserve", "", "", "")
+    defs.Add "MemoOne", Array("メモ1", "Preserve", "", "", "")
+    defs.Add "MemoTwo", Array("メモ2", "Preserve", "", "", "")
+    defs.Add "MemoThree", Array("メモ3", "Preserve", "", "", "")
+    defs.Add "DispatchOne", Array("発送1", "Preserve", "", "", "")
+    defs.Add "DispatchTwo", Array("発送2", "Preserve", "", "", "")
+    defs.Add "DispatchThree", Array("発送3", "Preserve", "", "", "")
+    For Each mode In Array("Fields", "Address", "Operations")
+        Set ws = ThisWorkbook.Worksheets(CStr(mode))
+        table = ReadTable(ThisWorkbook, CStr(mode), "A1")
+        Set heads = BuildColumnIndex(table)
+        start = touched.Count
+        Select Case mode
+            Case "Fields": lookup = "項目識別名"
+            Case "Address": lookup = "識別名"
+            Case "Operations": lookup = "設定"
+        End Select
+        If Not heads.Exists(lookup) Then Err.Raise 5, , mode & "の見出しが不足しています。"
+        For r = 2 To UBound(table, 1)
+            key = Trim$(CStr(table(r, heads(lookup))))
+            Select Case mode
+            Case "Fields"
+                If Len(key) = 0 And heads.Exists("項目名") Then
+                    v = Trim$(CStr(table(r, heads("項目名"))))
+                    If Len(v) > 0 And v <> "追加項目" Then
+                        Dim fieldKey As Variant
+                        For Each fieldKey In defs.keys
+                            If defs(fieldKey)(0) = v Then
+                                If Application.CountIf(ws.Columns(heads(lookup)), fieldKey) = 0 And Application.CountIf(ws.Columns(heads("項目名")), v) = 1 Then
+                                    SupplySetting ws, r, heads, lookup, CStr(fieldKey), touched
+                                    key = Trim$(CStr(ws.Cells(r, heads(lookup)).Value2))
+                                End If
+                            End If
+                        Next fieldKey
+                    End If
+                End If
+                If defs.Exists(key) Then
+                    rec = defs(key)
+                    SupplySetting ws, r, heads, "項目名", rec(0), touched
+                    If heads.Exists("項目名") Then
+                        If ws.Cells(r, heads("項目名")).Value2 = rec(0) Then
+                            SupplySetting ws, r, heads, "データ変換種別", rec(1), touched
+                            SupplySetting ws, r, heads, "週次取込元の項目名", rec(2), touched
+                            SupplySetting ws, r, heads, "週次取込必須", rec(3), touched
+                            SupplySetting ws, r, heads, "表示形式", rec(4), touched
+                        End If
+                    End If
+                End If
+            Case "Address"
+                role = ""
+                Select Case LCase$(key)
+                    Case "zentai": role = "Master"
+                    Case "ippann": role = "Source"
+                    Case "numadu", "fuji", "mishima", "atami", "shimoda": role = "Branch"
+                End Select
+                SupplySetting ws, r, heads, "ファイルの役割", role, touched
+                If heads.Exists("ファイルの役割") Then role = LCase$(Trim$(CStr(ws.Cells(r, heads("ファイルの役割")).Value2)))
+                If role = "master" Or role = "branch" Then
+                    SupplySetting ws, r, heads, "見出し行", "5", touched
+                    SupplySetting ws, r, heads, "データ開始行", "6", touched
+                ElseIf role = "source" And LCase$(key) = "ippann" Then
+                    SupplySetting ws, r, heads, "見出し行", "1", touched
+                    SupplySetting ws, r, heads, "データ開始行", "2", touched
+                End If
+            Case "Operations"
+                If key = "安全管理ファイル名" Then SupplySetting ws, r, heads, "設定値", "ControllerSafety.xlsx", touched
+            End Select
+        Next r
+        FillKnownSettings = FillKnownSettings & mode & " 補完 " & (touched.Count - start) & "セル  "
+    Next mode
+End Function
