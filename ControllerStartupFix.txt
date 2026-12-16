@@ -18,7 +18,8 @@ Private Function ApplyStartupFix() As String
         original(i) = units(i).Lines(1, units(i).CountOfLines)
         revised(i) = original(i)
     Next i
-    If IsInitialRelease() Then
+    Dim fromPublic As Boolean
+    If IsInitialRelease(fromPublic) Then
         PrepareLedgerProduction revised(0), CStr(names(0))
         PrepareLedgerGroupOne revised(1), CStr(names(1))
         PrepareLedgerUpdatePlanning revised(4), CStr(names(4))
@@ -26,6 +27,7 @@ Private Function ApplyStartupFix() As String
         PrepareLedgerGroupTwo revised(8), CStr(names(8))
         PrepareExtendedListBox revised(9), CStr(names(9))
     End If
+    If Not fromPublic Then
     FixLedgerSafetyRecovery revised(2), CStr(names(2))
     FixLedgerSystem revised(3), CStr(names(3))
     FixLedgerMain revised(5), CStr(names(5))
@@ -35,27 +37,47 @@ Private Function ApplyStartupFix() As String
     FixLedgerSafetyStore revised(7), CStr(names(7))
     FixLedgerGroupTwo revised(8), CStr(names(8))
     FixLedgerUpdateCommit revised(10), CStr(names(10))
+    End If
+    SwapStartupBlock revised(5), _
+        "Private Sub OpenDetail(ByVal selected As Object, ByVal reloadRelated As Boolean)" & vbCrLf & "    Dim hits As Collection" & vbCrLf & "    Set detail = selected" & vbCrLf & "    If reloadRelated Then" & vbCrLf & "        Set relatedResult = RelatedLedgerCases(detail)" & vbCrLf & "        ShowRelatedPage 1" & vbCrLf & "    End If" & vbCrLf & _
+        "    PopulateEntry DetailPane, options(""DetailFields""), detail(""Fields"")" & vbCrLf & "    Set hits = FindLedgerRows(detail(""Identifier""), detail(""Key""))" & vbCrLf & "    UpdateButton.Enabled = hits.count = 1 And StrComp(CStr(policy(""Role"")), ""PartTime"", vbTextCompare) <> 0" & vbCrLf & "    ShowPane ""DetailPane""" & vbCrLf & "End Sub", _
+        "Private Sub OpenDetail(ByVal selected As Object, ByVal reloadRelated As Boolean)" & vbCrLf & _
+        "    Dim hits As Collection" & vbCrLf & "    Set detail = selected" & vbCrLf & _
+        "    PopulateEntry DetailPane, options(""DetailFields""), detail(""Fields"")" & vbCrLf & "    Set hits = FindLedgerRows(detail(""Identifier""), detail(""Key""))" & vbCrLf & _
+        "    UpdateButton.Enabled = hits.count = 1 And StrComp(CStr(policy(""Role"")), ""PartTime"", vbTextCompare) <> 0" & vbCrLf & "    ShowPane ""DetailPane""" & vbCrLf & _
+        "    SetStatus ""詳細  番号 "" & detail(""Key"")" & vbCrLf & "    If Not reloadRelated Then Exit Sub" & vbCrLf & _
+        "    relatedList.Clear" & vbCrLf & "    Set relatedResult = Nothing" & vbCrLf & _
+        "    Set relatedPage = Nothing" & vbCrLf & "    RelatedPrevious.Enabled = False" & vbCrLf & _
+        "    RelatedNext.Enabled = False" & vbCrLf & "    RelatedCount.caption = """"" & vbCrLf & _
+        "    On Error GoTo RelatedUnavailable" & vbCrLf & "    If Not IsNumeric(NormalizeText(detail(""CommonNumber""))) Then" & vbCrLf & _
+        "        SetStatus ""共通番号が空欄または数値以外のため、関連事案を表示できません。""" & vbCrLf & "        Exit Sub" & vbCrLf & _
+        "    End If" & vbCrLf & "    Set relatedResult = RelatedLedgerCases(detail)" & vbCrLf & _
+        "    ShowRelatedPage 1" & vbCrLf & "    Exit Sub" & vbCrLf & _
+        "RelatedUnavailable:" & vbCrLf & "    SetStatus ""関連事案を表示できません。 "" & Err.Description" & vbCrLf & _
+        "End Sub", CStr(names(5))
     If CodeMark(revised(0)) <> 1131890386# Then Err.Raise 5, , "更新内容の照合に失敗しました。 LedgerProduction"
     If CodeMark(revised(1)) <> 1352124950# Then Err.Raise 5, , "更新内容の照合に失敗しました。 LedgerGroupOne"
     If CodeMark(revised(2)) <> 498448654# Then Err.Raise 5, , "更新内容の照合に失敗しました。 LedgerSafetyRecovery"
     If CodeMark(revised(3)) <> 407496666# Then Err.Raise 5, , "更新内容の照合に失敗しました。 LedgerSystem"
     If CodeMark(revised(4)) <> 1860101337# Then Err.Raise 5, , "更新内容の照合に失敗しました。 LedgerUpdatePlanning"
-    If CodeMark(revised(5)) <> 1556216780# Then Err.Raise 5, , "更新内容の照合に失敗しました。 LedgerMain"
+    If CodeMark(revised(5)) <> 1264413437# Then Err.Raise 5, , "更新内容の照合に失敗しました。 LedgerMain"
     If CodeMark(revised(6)) <> 1608698726# Then Err.Raise 5, , "更新内容の照合に失敗しました。 LedgerSafetyBackup"
     If CodeMark(revised(7)) <> 1621924973# Then Err.Raise 5, , "更新内容の照合に失敗しました。 LedgerSafetyStore"
     If CodeMark(revised(8)) <> 94514966# Then Err.Raise 5, , "更新内容の照合に失敗しました。 LedgerGroupTwo"
     If CodeMark(revised(9)) <> 1351468320# Then Err.Raise 5, , "更新内容の照合に失敗しました。 ExtendedListBox"
     If CodeMark(revised(10)) <> 959435780# Then Err.Raise 5, , "更新内容の照合に失敗しました。 LedgerUpdateCommit"
     Application.EnableEvents = False
-    counts = FillKnownSettings(touched)
+    If Not fromPublic Then counts = FillKnownSettings(touched)
     For i = 0 To 10
+        If revised(i) <> original(i) Then
         appliedUnitCount = i + 1
         units(i).DeleteLines 1, units(i).CountOfLines
         units(i).AddFromString revised(i)
         If StrComp(TrimStartupText(units(i).Lines(1, units(i).CountOfLines)), TrimStartupText(revised(i)), vbTextCompare) <> 0 Then Err.Raise 5, , "書換え後の照合に失敗しました。 " & names(i)
+        End If
     Next i
     Application.EnableEvents = events
-    ApplyStartupFix = "検索・週次取込・保存処理を更新しました。訂正用モジュールを削除して保存し、開き直してください。" & vbCrLf & counts
+    ApplyStartupFix = "詳細表示を訂正しました。訂正用モジュールを削除して保存し、開き直してください。" & vbCrLf & counts
     Exit Function
 Failed:
     reason = Err.Description
@@ -64,8 +86,10 @@ Failed:
         c.ClearContents
     Next c
     For i = appliedUnitCount - 1 To 0 Step -1
+        If revised(i) <> original(i) Then
         If units(i).CountOfLines > 0 Then units(i).DeleteLines 1, units(i).CountOfLines
         units(i).AddFromString original(i)
+        End If
     Next i
     Application.EnableEvents = events
     ApplyStartupFix = "中止 " & reason & " 保存せず閉じてください。"
@@ -284,7 +308,7 @@ Private Sub CheckSource(ByVal unit As String, ByVal firstMark As Double, ByVal m
     If Not (initial Or morning Or current) Then Err.Raise 5, , "対象外の版または変更のあるモジュールです。 " & unit
 End Sub
 
-Private Function IsInitialRelease() As Boolean
+Private Function IsInitialRelease(ByRef fromPublic As Boolean) As Boolean
     Dim initial As Boolean, morning As Boolean, current As Boolean
     initial = True
     morning = True
@@ -312,7 +336,8 @@ Private Function IsInitialRelease() As Boolean
     CheckSource "CommonEngine", 471195529#, 471195529#, 471195529#, initial, morning, current
     CheckSource "ThisWorkbook", 289284347#, 289284347#, 289284347#, initial, morning, current
     CheckSource "LedgerUpdateCommit", 686363693#, 686363693#, 959435780#, initial, morning, current
-    If current Then Err.Raise 5, , "この訂正は適用済みです。"
+    fromPublic = current
+    If current Then Exit Function
     If initial = morning Then Err.Raise 5, , "対象版を一意に識別できません。"
     IsInitialRelease = initial
 End Function
