@@ -5,36 +5,57 @@ Public Sub CorrectControllerStartup()
 End Sub
 
 Private Function ApplyStartupFix() As String
-    Dim names As Variant, original(0 To 5) As String, revised(0 To 5) As String
-    Dim units(0 To 5) As Object, i As Long, appliedUnitCount As Long, reason As String
+    Dim names As Variant, original(0 To 10) As String, revised(0 To 10) As String
+    Dim units(0 To 10) As Object, i As Long, appliedUnitCount As Long, reason As String
     Dim touched As New Collection, c As Variant, counts As String, events As Boolean
     events = Application.EnableEvents
     On Error GoTo Failed
     If ThisWorkbook.ReadOnly Or ThisWorkbook.AutoSaveOn Or Not ThisWorkbook.Saved Then Err.Raise 5, , "自動保存を切った編集可能なコピーを保存してから実行してください。"
     If ThisWorkbook.CustomDocumentProperties("LedgerSystemRelease").Value <> "1.0.1 139255405647caf3c0ffac7ab698fa04fbfc3f66" Then Err.Raise 5, , "対象版が異なります。"
-    names = Array("LedgerProduction", "LedgerGroupOne", "LedgerUpdatePlanning", "LedgerMain", "LedgerGroupTwo", "ExtendedListBox")
-    For i = 0 To 5
+    names = Array("LedgerProduction", "LedgerGroupOne", "LedgerSafetyRecovery", "LedgerSystem", "LedgerUpdatePlanning", "LedgerMain", "LedgerSafetyBackup", "LedgerSafetyStore", "LedgerGroupTwo", "ExtendedListBox", "LedgerUpdateCommit")
+    For i = 0 To 10
         Set units(i) = ThisWorkbook.VBProject.VBComponents(names(i)).CodeModule
         original(i) = units(i).Lines(1, units(i).CountOfLines)
         revised(i) = original(i)
     Next i
-    If InStr(1, original(1), "Public Function UniqueControllerHeaders(", vbTextCompare) Then Err.Raise 5, , "この訂正は適用済みです。"
-    FixLedgerProduction revised(0), CStr(names(0))
+    If IsInitialRelease() Then
+        PrepareLedgerProduction revised(0), CStr(names(0))
+        PrepareLedgerGroupOne revised(1), CStr(names(1))
+        PrepareLedgerUpdatePlanning revised(4), CStr(names(4))
+        PrepareLedgerMain revised(5), CStr(names(5))
+        PrepareLedgerGroupTwo revised(8), CStr(names(8))
+        PrepareExtendedListBox revised(9), CStr(names(9))
+    End If
+    FixLedgerSafetyRecovery revised(2), CStr(names(2))
+    FixLedgerSystem revised(3), CStr(names(3))
+    FixLedgerMain revised(5), CStr(names(5))
+    FixLedgerSafetyBackup revised(6), CStr(names(6))
     FixLedgerGroupOne revised(1), CStr(names(1))
-    FixLedgerUpdatePlanning revised(2), CStr(names(2))
-    FixLedgerMain revised(3), CStr(names(3))
-    FixLedgerGroupTwo revised(4), CStr(names(4))
-    FixExtendedListBox revised(5), CStr(names(5))
+    FixLedgerProduction revised(0), CStr(names(0))
+    FixLedgerSafetyStore revised(7), CStr(names(7))
+    FixLedgerGroupTwo revised(8), CStr(names(8))
+    FixLedgerUpdateCommit revised(10), CStr(names(10))
+    If CodeMark(revised(0)) <> 1131890386# Then Err.Raise 5, , "更新内容の照合に失敗しました。 LedgerProduction"
+    If CodeMark(revised(1)) <> 1352124950# Then Err.Raise 5, , "更新内容の照合に失敗しました。 LedgerGroupOne"
+    If CodeMark(revised(2)) <> 498448654# Then Err.Raise 5, , "更新内容の照合に失敗しました。 LedgerSafetyRecovery"
+    If CodeMark(revised(3)) <> 407496666# Then Err.Raise 5, , "更新内容の照合に失敗しました。 LedgerSystem"
+    If CodeMark(revised(4)) <> 1860101337# Then Err.Raise 5, , "更新内容の照合に失敗しました。 LedgerUpdatePlanning"
+    If CodeMark(revised(5)) <> 1556216780# Then Err.Raise 5, , "更新内容の照合に失敗しました。 LedgerMain"
+    If CodeMark(revised(6)) <> 1608698726# Then Err.Raise 5, , "更新内容の照合に失敗しました。 LedgerSafetyBackup"
+    If CodeMark(revised(7)) <> 1621924973# Then Err.Raise 5, , "更新内容の照合に失敗しました。 LedgerSafetyStore"
+    If CodeMark(revised(8)) <> 94514966# Then Err.Raise 5, , "更新内容の照合に失敗しました。 LedgerGroupTwo"
+    If CodeMark(revised(9)) <> 1351468320# Then Err.Raise 5, , "更新内容の照合に失敗しました。 ExtendedListBox"
+    If CodeMark(revised(10)) <> 959435780# Then Err.Raise 5, , "更新内容の照合に失敗しました。 LedgerUpdateCommit"
     Application.EnableEvents = False
     counts = FillKnownSettings(touched)
-    For i = 0 To 5
+    For i = 0 To 10
         appliedUnitCount = i + 1
         units(i).DeleteLines 1, units(i).CountOfLines
         units(i).AddFromString revised(i)
         If StrComp(TrimStartupText(units(i).Lines(1, units(i).CountOfLines)), TrimStartupText(revised(i)), vbTextCompare) <> 0 Then Err.Raise 5, , "書換え後の照合に失敗しました。 " & names(i)
     Next i
     Application.EnableEvents = events
-    ApplyStartupFix = "閲覧・週次取込・項目設定を訂正しました。訂正用モジュールを削除して保存し、開き直してください。" & vbCrLf & counts
+    ApplyStartupFix = "検索・週次取込・保存処理を更新しました。訂正用モジュールを削除して保存し、開き直してください。" & vbCrLf & counts
     Exit Function
 Failed:
     reason = Err.Description
@@ -238,7 +259,65 @@ Private Function FillKnownSettings(ByVal touched As Collection) As String
         FillKnownSettings = FillKnownSettings & mode & " 補完 " & count & "セル  "
     Next mode
 End Function
-Private Sub FixLedgerProduction(ByRef body As String, ByVal unitName As String)
+
+
+Private Function CodeMark(ByVal body As String) As Double
+    Dim h As Double, pos As Long, n As Long, quoted As Boolean
+    body = Replace(TrimStartupText(body), vbCr, "")
+    For pos = 1 To Len(body)
+        n = AscW(Mid$(body, pos, 1)) And &HFFFF&
+        If n = 34 Then quoted = Not quoted
+        If Not quoted And n >= 65 And n <= 90 Then n = n + 32
+        h = h * 131# + n
+        h = h - Fix(h / 2147483647#) * 2147483647#
+    Next pos
+    CodeMark = h
+End Function
+
+Private Sub CheckSource(ByVal unit As String, ByVal firstMark As Double, ByVal morningMark As Double, ByVal newMark As Double, ByRef initial As Boolean, ByRef morning As Boolean, ByRef current As Boolean)
+    Dim cm As Object, mark As Double
+    Set cm = ThisWorkbook.VBProject.VBComponents(unit).CodeModule
+    mark = CodeMark(cm.Lines(1, cm.CountOfLines))
+    initial = initial And (mark = firstMark)
+    morning = morning And (mark = morningMark)
+    current = current And (mark = newMark)
+    If Not (initial Or morning Or current) Then Err.Raise 5, , "対象外の版または変更のあるモジュールです。 " & unit
+End Sub
+
+Private Function IsInitialRelease() As Boolean
+    Dim initial As Boolean, morning As Boolean, current As Boolean
+    initial = True
+    morning = True
+    current = True
+    CheckSource "LedgerSafetyRecovery", 443040738#, 443040738#, 498448654#, initial, morning, current
+    CheckSource "LedgerSystem", 1315604796#, 1315604796#, 407496666#, initial, morning, current
+    CheckSource "SearchEngine", 420009589#, 420009589#, 420009589#, initial, morning, current
+    CheckSource "LedgerUpdatePlanning", 901508632#, 1860101337#, 1860101337#, initial, morning, current
+    CheckSource "LedgerPlanRows", 1352637641#, 1352637641#, 1352637641#, initial, morning, current
+    CheckSource "ChangeEngine", 35078384#, 35078384#, 35078384#, initial, morning, current
+    CheckSource "LedgerExtractPresets", 1455349024#, 1455349024#, 1455349024#, initial, morning, current
+    CheckSource "LedgerMain", 278185352#, 303737419#, 1556216780#, initial, morning, current
+    CheckSource "LedgerSafetyBackup", 106619449#, 106619449#, 1608698726#, initial, morning, current
+    CheckSource "DataEngine", 165233598#, 165233598#, 165233598#, initial, morning, current
+    CheckSource "SortEngine", 1759129344#, 1759129344#, 1759129344#, initial, morning, current
+    CheckSource "LedgerSafety", 1721018935#, 1721018935#, 1721018935#, initial, morning, current
+    CheckSource "ExtendedListBoxLabel", 1550153956#, 1550153956#, 1550153956#, initial, morning, current
+    CheckSource "LedgerGroupOne", 1379889428#, 875136910#, 1352124950#, initial, morning, current
+    CheckSource "LedgerProduction", 1553581033#, 1103062493#, 1131890386#, initial, morning, current
+    CheckSource "LedgerSafetyStore", 467918425#, 467918425#, 1621924973#, initial, morning, current
+    CheckSource "LedgerGroupTwo", 607156837#, 2053898085#, 94514966#, initial, morning, current
+    CheckSource "ControllerStartup", 35989070#, 35989070#, 35989070#, initial, morning, current
+    CheckSource "ExtendedListBox", 1151785951#, 1351468320#, 1351468320#, initial, morning, current
+    CheckSource "LedgerTransfer", 1476570#, 1476570#, 1476570#, initial, morning, current
+    CheckSource "CommonEngine", 471195529#, 471195529#, 471195529#, initial, morning, current
+    CheckSource "ThisWorkbook", 289284347#, 289284347#, 289284347#, initial, morning, current
+    CheckSource "LedgerUpdateCommit", 686363693#, 686363693#, 959435780#, initial, morning, current
+    If current Then Err.Raise 5, , "この訂正は適用済みです。"
+    If initial = morning Then Err.Raise 5, , "対象版を一意に識別できません。"
+    IsInitialRelease = initial
+End Function
+
+Private Sub PrepareLedgerProduction(ByRef body As String, ByVal unitName As String)
     SwapStartupBlock body, _
         "        RequireUpdateFields fields", _
         "", unitName
@@ -261,7 +340,7 @@ Private Sub FixLedgerProduction(ByRef body As String, ByVal unitName As String)
         "" & vbCrLf & "Private Function ProductionSafety(ByVal ops As Object, ByVal actor As String) As Object", unitName
 End Sub
 
-Private Sub FixLedgerGroupOne(ByRef body As String, ByVal unitName As String)
+Private Sub PrepareLedgerGroupOne(ByRef body As String, ByVal unitName As String)
     SwapStartupBlock body, _
         "    Set columns = BuildColumnIndex(data)", _
         "    Dim numberData As Variant" & vbCrLf & "    Set columns = UniqueControllerHeaders(data)", unitName
@@ -279,7 +358,7 @@ Private Sub FixLedgerGroupOne(ByRef body As String, ByVal unitName As String)
         "Public Function BuildLedgerSnapshot(ByRef data As Variant, ByVal address As Object, _" & vbCrLf & "                                    ByVal keyHeaders As Variant) As Object", unitName
 End Sub
 
-Private Sub FixLedgerUpdatePlanning(ByRef body As String, ByVal unitName As String)
+Private Sub PrepareLedgerUpdatePlanning(ByRef body As String, ByVal unitName As String)
     SwapStartupBlock body, _
         "            If IsAllowed(field, settingName) Then", _
         "            Select Case WriteText(field, settingName)" & vbCrLf & "            Case ""○"", ""◯"", ""〇""", unitName
@@ -331,7 +410,7 @@ Private Sub FixLedgerUpdatePlanning(ByRef body As String, ByVal unitName As Stri
     SwapStartupBlock body, "    values(BRANCH_ID) = StoredKeyPart(values(BRANCH_ID), 5)", "", unitName
 End Sub
 
-Private Sub FixLedgerMain(ByRef body As String, ByVal unitName As String)
+Private Sub PrepareLedgerMain(ByRef body As String, ByVal unitName As String)
     SwapStartupBlock body, "    defaults.Add ""BranchNumber"", ""00001""", "", unitName
     SwapStartupBlock body, _
         "    SetStatus summary", _
@@ -364,7 +443,7 @@ Private Sub FixLedgerMain(ByRef body As String, ByVal unitName As String)
         "            title.caption = heading" & vbCrLf & "            If fields.Exists(key) Then title.caption = WriteText(fields(key), ""項目名"")", unitName
 End Sub
 
-Private Sub FixLedgerGroupTwo(ByRef body As String, ByVal unitName As String)
+Private Sub PrepareLedgerGroupTwo(ByRef body As String, ByVal unitName As String)
     SwapStartupBlock body, _
         "    heading = FieldHeading(result, fieldId)", _
         "    heading = FieldHeader(result(""Settings"")(""Fields""), fieldId)", unitName
@@ -373,11 +452,173 @@ Private Sub FixLedgerGroupTwo(ByRef body As String, ByVal unitName As String)
         "        If isExplicit Or columns.Exists(FieldHeader(fields, CStr(id))) Then", unitName
 End Sub
 
-Private Sub FixExtendedListBox(ByRef body As String, ByVal unitName As String)
+Private Sub PrepareExtendedListBox(ByRef body As String, ByVal unitName As String)
     SwapStartupBlock body, _
         "Case ""住所"", ""氏名"", ""共通番号""" & vbCrLf & "                allowed = allowed + 1", _
         "Case ""住所"", ""納税地"", ""氏名"", ""氏名法人名"", ""共通番号""" & vbCrLf & "                allowed = allowed + 1", unitName
     SwapStartupBlock body, _
         "Case ""住所"", ""氏名"", ""共通番号""" & vbCrLf & "                        fields(allowed) = Replace", _
         "Case ""住所"", ""納税地"", ""氏名"", ""氏名法人名"", ""共通番号""" & vbCrLf & "                        fields(allowed) = Replace", unitName
+End Sub
+Private Sub FixLedgerProduction(ByRef body As String, ByVal unitName As String)
+    SwapStartupBlock body, _
+        "Public Sub CheckInputAddress(ByVal record As Object, ByVal id As String)" & vbCrLf & "    If left$(LCase$(WriteText(record, ""フォルダURL"")), 8) <> ""https://"" Then ConfigurationError ""Addressの直接HTTPS URL "" & id", _
+        "Private Function ValidLedgerFolder(ByVal folder As String) As Boolean" & vbCrLf & "    ValidLedgerFolder = (LCase$(Left$(folder, 8)) = ""https://"" Or folder Like ""[A-Za-z]:\*"")" & vbCrLf & "End Function" & vbCrLf & "" & vbCrLf & "Public Sub CheckInputAddress(ByVal record As Object, ByVal id As String)" & vbCrLf & "    If Not ValidLedgerFolder(WriteText(record, ""フォルダURL"")) Then ConfigurationError ""AddressのフォルダURL "" & id", unitName
+    SwapStartupBlock body, _
+        "    If Len(name) > 0 Then" & vbCrLf & "        For Each item In Split(name, ""|"")" & vbCrLf & "            If Len(Trim$(item)) = 0 Or tabs.Exists(item) Then ConfigurationError ""バックアップ追加シート""" & vbCrLf & "            tabs.Add item, True" & vbCrLf & "        Next item", _
+        "    If Len(name) > 0 Then", unitName
+    SwapStartupBlock body, _
+        "    If left$(LCase$(CStr(context(""Folder""))), 8) <> ""https://"" Then ConfigurationError ""安全管理フォルダURL（直接HTTPS）""", _
+        "    If Not ValidLedgerFolder(context(""Folder"")) Then ConfigurationError ""安全管理フォルダURL""" & vbCrLf & "    context.Add ""BackupSheet"", ProductionSetting(ops, ""バックアップシート"", False)", unitName
+    SwapStartupBlock body, _
+        "        Array(""ChangesSheet"", ""変更ログシート""), Array(""BackupSheet"", ""バックアップシート""))", _
+        "        Array(""ChangesSheet"", ""変更ログシート""))", unitName
+End Sub
+
+Private Sub FixLedgerGroupOne(ByRef body As String, ByVal unitName As String)
+    SwapStartupBlock body, _
+        "    Set rowsByKey = BuildRowIndex(numberData, keyHeaders(1))" & vbCrLf & "    If rowsByKey.count <> UBound(data, 1) - firstDataIndex + 1 Then" & vbCrLf & "        For row = firstDataIndex To UBound(data, 1)" & vbCrLf & "            If Len(Trim$(CStr(data(row, numberColumn)))) = 0 Then" & vbCrLf & "                If HasLedgerRow(data, row) Then Err.Raise LEDGER_ERROR, ""BuildLedgerSnapshot"", ""番号が空です。行 "" & row + headerRow - LBound(data, 1)" & vbCrLf & "            End If" & vbCrLf & "        Next row" & vbCrLf & "    End If", _
+        "    For row = firstDataIndex To UBound(data, 1)" & vbCrLf & "        If IsError(data(row, numberColumn)) Or IsNull(data(row, numberColumn)) Then Err.Raise LEDGER_ERROR, ""BuildLedgerSnapshot"", ""番号が読めません。行 "" & row + headerRow - LBound(data, 1)" & vbCrLf & "        If Len(Trim$(CStr(data(row, numberColumn)))) = 0 Then" & vbCrLf & "            If HasLedgerRow(data, row) Then Err.Raise LEDGER_ERROR, ""BuildLedgerSnapshot"", ""番号が空です。行 "" & row + headerRow - LBound(data, 1)" & vbCrLf & "        End If" & vbCrLf & "    Next row" & vbCrLf & "    Set rowsByKey = BuildRowIndex(numberData, keyHeaders(1))", unitName
+    SwapStartupBlock body, _
+        "    Set OpenLedgerFile = OpenFile(SettingText(address, FOLDER_FIELD), _" & vbCrLf & "                                  SettingText(address, FILE_FIELD), True)", _
+        "    Dim file As String" & vbCrLf & "    file = SettingText(address, FILE_FIELD)" & vbCrLf & "    If Not isReadOnly Then" & vbCrLf & "        Select Case LCase$(file)" & vbCrLf & "            Case ""controller02.xlsm"", ""controller03.xlsm"", LCase$(ThisWorkbook.Name)" & vbCrLf & "                Err.Raise LEDGER_ERROR, ""OpenLedgerFile"", ""設定ブックには転記できません。""" & vbCrLf & "        End Select" & vbCrLf & "    End If" & vbCrLf & "    Set OpenLedgerFile = OpenFile(SettingText(address, FOLDER_FIELD), file, isReadOnly)", unitName
+    SwapStartupBlock body, _
+        "Private Function OpenLedgerFile(ByVal address As Object) As Workbook", _
+        "Public Function OpenLedgerFile(ByVal address As Object, Optional ByVal isReadOnly As Boolean = True) As Workbook", unitName
+    SwapStartupBlock body, _
+        "    Set book = OpenLedgerFile(address)", _
+        "    Set book = OpenLedgerFile(address)" & vbCrLf & "    If Not book.ReadOnly Then Err.Raise LEDGER_ERROR, ""ReadLedger"", ""読み取り専用で開けません。""", unitName
+End Sub
+
+Private Sub FixLedgerSafetyRecovery(ByRef body As String, ByVal unitName As String)
+    SwapStartupBlock body, _
+        "        result.Add ""SafetyLog"", """"" & vbCrLf & "        Set ResumeUnderCheckout = result", _
+        "        result.Add ""SafetyLog"", """"" & vbCrLf & "        Set ResumeRecordedOperation = result", unitName
+    SwapStartupBlock body, _
+        "        Set ResumeUnderCheckout = result", _
+        "        Set ResumeRecordedOperation = result", unitName
+    SwapStartupBlock body, _
+        "Private Function ResumeUnderCheckout(ByVal settingsBook As Workbook, ByVal policy As Object, _", _
+        "Private Function ResumeRecordedOperation(ByVal settingsBook As Workbook, ByVal policy As Object, _", unitName
+    SwapStartupBlock body, _
+        "    Set ResumeSafetyOperation = ResumeUnderCheckout(settingsBook, policy, operationId, verifyOnly)", _
+        "    Set ResumeSafetyOperation = ResumeRecordedOperation(settingsBook, policy, operationId, verifyOnly)", unitName
+End Sub
+
+Private Sub FixLedgerSystem(ByRef body As String, ByVal unitName As String)
+    SwapStartupBlock body, _
+        "        Next targetId" & vbCrLf & "    End If", _
+        "        Next targetId" & vbCrLf & "    End If" & vbCrLf & "    If Len(WriteText(result, ""BackupWarning"")) > 0 Then message = WriteText(result, ""BackupWarning"") & vbCrLf & message", unitName
+End Sub
+
+Private Sub FixLedgerMain(ByRef body As String, ByVal unitName As String)
+    SwapStartupBlock body, _
+        "        SetStatus ""先行処理の終了とSharePoint上のチェックアウト状態を確認してください。 "" & WriteText(policy(""Safety""), ""UnreleasedTicket"")", _
+        "        SetStatus ""先行処理の終了と保存結果を確認してください。 "" & WriteText(policy(""Safety""), ""UnreleasedTicket"")", unitName
+    SwapStartupBlock body, _
+        "        Case ""BranchNumber"": EntryText = Format$(value, ""00000"")", _
+        "        Case ""BranchNumber"": EntryText = CStr(value)", unitName
+    SwapStartupBlock body, _
+        "    CheckStartupSafety" & vbCrLf & "End Sub" & vbCrLf & "" & vbCrLf & "Private Sub CheckStartupSafety()" & vbCrLf & "    Dim pending As Object, reason As String" & vbCrLf & "    On Error GoTo Unavailable" & vbCrLf & "    RequireWriteReadiness" & vbCrLf & "    Set pending = PendingSafetyOperations(policy(""Safety""))" & vbCrLf & "    If policy(""Safety"").Exists(""UnreleasedTicket"") Then" & vbCrLf & "        SetStatus ""処理中または排他が残っています。中断操作で所有者を確認してください。""" & vbCrLf & "        Exit Sub" & vbCrLf & "    ElseIf policy(""Role"") = ""FullTime"" And pending.count = 0 Then" & vbCrLf & _
+        "        policy(""Safety"")(""OperationId"") = NextOperationId()" & vbCrLf & "        MaintainDailyBackups policy" & vbCrLf & "    End If" & vbCrLf & "    SetStatus ""読み込み完了  中断操作 "" & pending.count & ""件""" & vbCrLf & "    Exit Sub" & vbCrLf & "Unavailable:" & vbCrLf & "    reason = Err.Description" & vbCrLf & "    If Not policy(""Safety"").Exists(""WriteBlocked"") Then policy(""Safety"").Add ""WriteBlocked"", reason" & vbCrLf & "    SetStatus ""閲覧のみ。安全管理を確認できません。 "" & reason", _
+        "    SetStatus ""管理簿を読み込みました。検索できます。""", unitName
+    SwapStartupBlock body, _
+        "    Dim pending As Object, source As Variant, address As Object", _
+        "    Dim source As Variant, address As Object", unitName
+End Sub
+
+Private Sub FixLedgerSafetyBackup(ByRef body As String, ByVal unitName As String)
+    SwapStartupBlock body, _
+        "    Exit Sub" & vbCrLf & "Failed:" & vbCrLf & "    reason = Err.description" & vbCrLf & "    RaiseSafetyFailure book, reason" & vbCrLf & "End Sub", _
+        "    Exit Function" & vbCrLf & "Failed:" & vbCrLf & "    reason = Err.Description" & vbCrLf & "    Err.Clear" & vbCrLf & "    On Error Resume Next" & vbCrLf & "    CloseFile book" & vbCrLf & "    If Err.Number <> 0 Then reason = reason & "" "" & Err.Description" & vbCrLf & "    MaintainBackupSet = ""日次バックアップ未確認。 "" & reason" & vbCrLf & "End Function", unitName
+    SwapStartupBlock body, _
+        "Private Sub MaintainUnderCheckout(ByVal policy As Object)", _
+        "Public Function MaintainBackupSet(ByVal policy As Object) As String", unitName
+    SwapStartupBlock body, _
+        "    MaintainUnderCheckout policy", _
+        "    reason = MaintainBackupSet(policy)" & vbCrLf & "    If Len(reason) > 0 Then Err.Raise SAFETY_ERROR, , reason", unitName
+    SwapStartupBlock body, _
+        "    End If" & vbCrLf & "    FinishCheckout book", _
+        "    End If" & vbCrLf & "    CloseFile book", unitName
+    SwapStartupBlock body, _
+        "        FinishCheckout book, True", _
+        "        CloseFile book, True", unitName
+End Sub
+
+Private Sub FixLedgerSafetyStore(ByRef body As String, ByVal unitName As String)
+    SwapStartupBlock body, _
+        "    For Each id In GetLedgerSettings()(""Address"").keys" & vbCrLf & "        Set address = GetLedgerSettings()(""Address"")(id)" & vbCrLf & "        If LCase$(WriteText(address, ""ファイルの役割"")) <> ""source"" Then" & vbCrLf & "            path = address(""フォルダURL"")" & vbCrLf & "            If right$(path, 1) <> ""/"" Then path = path & ""/""" & vbCrLf & "            If Not Application.Workbooks.CanCheckOut(path & address(""ファイル名"")) Then Err.Raise SAFETY_ERROR, , ""使用中または取得可否が不明です。 "" & id" & vbCrLf & "        End If" & vbCrLf & "    Next id" & vbCrLf & "    FinishCheckout book, False", _
+        "    CloseFile book", unitName
+    SwapStartupBlock body, _
+        "    Dim id As Variant, address As Object, path As String, reason As String, previous As String", _
+        "    Dim reason As String, previous As String", unitName
+    SwapStartupBlock body, _
+        "    WriteRange target, literal" & vbCrLf & "    FinishCheckout book, True", _
+        "    WriteRange target, literal" & vbCrLf & "    CloseFile book, True", unitName
+    SwapStartupBlock body, _
+        "" & vbCrLf & "Public Function CheckoutWorkbook(ByVal folder As String, ByVal fileName As String) As Workbook" & vbCrLf & "    Dim path As String, book As Workbook, opened As Workbook, acquired As Boolean, reason As String" & vbCrLf & "    If InStr(1, folder, ""://"") = 0 Then" & vbCrLf & "        Err.Raise SAFETY_ERROR, ""CheckoutWorkbook"", ""書込みには確認済みの直接HTTPS URLが必要です。""" & vbCrLf & "        Exit Function" & vbCrLf & "    End If" & vbCrLf & "    If LCase$(left$(folder, 8)) <> ""https://"" Then Err.Raise SAFETY_ERROR, , ""直接HTTPSの保存先が必要です。""" & vbCrLf & "    path = folder" & vbCrLf & _
+        "    If right$(path, 1) <> ""/"" Then path = path & ""/""" & vbCrLf & "    path = path & fileName" & vbCrLf & "    If uncertainPaths Is Nothing Then Set uncertainPaths = WriteDictionary()" & vbCrLf & "    If uncertainPaths.Exists(path) Then Err.Raise SAFETY_ERROR, , ""前回の保存または解除結果を確認してください。 "" & fileName" & vbCrLf & "    For Each opened In Application.Workbooks" & vbCrLf & "        If StrComp(opened.name, fileName, vbTextCompare) = 0 Then Err.Raise SAFETY_ERROR, , ""既に開かれています。 "" & fileName" & vbCrLf & "    Next opened" & vbCrLf & _
+        "    If Not Application.Workbooks.CanCheckOut(path) Then Err.Raise SAFETY_ERROR, , ""チェックアウトできません。処理を中止しました。 "" & fileName" & vbCrLf & "    On Error GoTo Failed" & vbCrLf & "    Application.Workbooks.CheckOut path" & vbCrLf & "    acquired = True" & vbCrLf & "    Set book = OpenFile(folder, fileName, False)" & vbCrLf & "    If StrComp(book.FullName, path, vbTextCompare) <> 0 Or Not book.CanCheckIn Or book.AutoSaveOn Then _" & vbCrLf & "        Err.Raise SAFETY_ERROR, , ""取得先・チェックイン権限・自動保存を確認できません。""" & vbCrLf & "    If ownedBooks Is Nothing Then Set ownedBooks = New Collection" & vbCrLf & "    ownedBooks.Add book" & vbCrLf & _
+        "    Set CheckoutWorkbook = book" & vbCrLf & "    Exit Function" & vbCrLf & "Failed:" & vbCrLf & "    reason = Err.description" & vbCrLf & "    uncertainPaths(path) = True" & vbCrLf & "    On Error Resume Next" & vbCrLf & "    If Not book Is Nothing Then CloseFile book" & vbCrLf & "    On Error GoTo 0" & vbCrLf & "    If acquired Then reason = reason & "" 取得後に停止しました。本人のチェックアウト状態を確認してください。""" & vbCrLf & "    Err.Raise SAFETY_ERROR, ""CheckoutWorkbook"", fileName & "" "" & reason" & vbCrLf & "End Function" & vbCrLf & "" & vbCrLf & _
+        "Public Sub FinishCheckout(ByRef book As Workbook, Optional ByVal commit As Boolean = False)" & vbCrLf & "    Dim index As Long, path As String, reason As String, owned As Workbook, opened As Workbook" & vbCrLf & "    If book Is Nothing Then Exit Sub" & vbCrLf & "    path = book.FullName" & vbCrLf & "    If InStr(1, path, ""://"") = 0 Then" & vbCrLf & "        If commit Then Err.Raise SAFETY_ERROR, , ""ローカル管理簿の保存は許可されていません。""" & vbCrLf & "        CloseFile book, False" & vbCrLf & "        Exit Sub" & vbCrLf & "    End If" & vbCrLf & "    If Not ownedBooks Is Nothing Then" & vbCrLf & _
+        "        For index = ownedBooks.count To 1 Step -1" & vbCrLf & "            Set owned = ownedBooks(index)" & vbCrLf & "            If owned Is book Then" & vbCrLf & "                ownedBooks.Remove index" & vbCrLf & "                On Error GoTo Unknown" & vbCrLf & "                If Not book.CanCheckIn Or book.ReadOnly Then Err.Raise SAFETY_ERROR, , ""チェックイン権限を確認できません。""" & vbCrLf & "                book.CheckIn SaveChanges:=commit" & vbCrLf & "                For Each opened In Application.Workbooks" & vbCrLf & "                    If opened Is book Then Err.Raise SAFETY_ERROR, , ""チェックイン完了を確認できません。""" & vbCrLf & _
+        "                Next opened" & vbCrLf & "                Set book = Nothing" & vbCrLf & "                Exit Sub" & vbCrLf & "            End If" & vbCrLf & "        Next index" & vbCrLf & "    End If" & vbCrLf & "    If commit Or Not book.ReadOnly Then Err.Raise SAFETY_ERROR, , ""この処理が取得したブックではないため解除しません。""" & vbCrLf & "    CloseFile book" & vbCrLf & "    Exit Sub" & vbCrLf & "Unknown:" & vbCrLf & "    reason = Err.description" & vbCrLf & "    uncertainPaths(path) = True" & vbCrLf & "    Set book = Nothing" & vbCrLf & "    Err.Raise SAFETY_ERROR, ""FinishCheckout"", ""保存または解除結果が不明です。再実行せず復旧情報を確認してください。 "" & reason" & vbCrLf & _
+        "End Sub" & vbCrLf & "", _
+        "", unitName
+    SwapStartupBlock body, _
+        "    On Error Resume Next" & vbCrLf & "    FinishCheckout book", _
+        "    On Error Resume Next" & vbCrLf & "    CloseFile book", unitName
+    SwapStartupBlock body, _
+        "        FinishCheckout book" & vbCrLf & "        Exit Sub" & vbCrLf & "    End If" & vbCrLf & "    FinishCheckout book, True", _
+        "        CloseFile book" & vbCrLf & "        Exit Sub" & vbCrLf & "    End If" & vbCrLf & "    CloseFile book, True", unitName
+    SwapStartupBlock body, _
+        "    If isReadOnly Then" & vbCrLf & "        Set OpenSafetyStore = OpenFile(WriteText(context, ""Folder""), name, True)" & vbCrLf & "    Else" & vbCrLf & "        Set OpenSafetyStore = CheckoutWorkbook(WriteText(context, ""Folder""), name)" & vbCrLf & "    End If", _
+        "    Set OpenSafetyStore = OpenFile(WriteText(context, ""Folder""), name, isReadOnly)", unitName
+    SwapStartupBlock body, _
+        "" & vbCrLf & "Private ownedBooks As Collection" & vbCrLf & "Private uncertainPaths As Object", _
+        "", unitName
+End Sub
+
+Private Sub FixLedgerGroupTwo(ByRef body As String, ByVal unitName As String)
+    SwapStartupBlock body, _
+        "            Case ""branchnumber"": displayFormat = ""00000""", _
+        "            Case ""branchnumber"": displayFormat = """"", unitName
+End Sub
+
+Private Sub FixLedgerUpdateCommit(ByRef body As String, ByVal unitName As String)
+    SwapStartupBlock body, _
+        "    If book Is Nothing Then Exit Sub" & vbCrLf & "    FinishCheckout book", _
+        "    If book Is Nothing Then Exit Sub" & vbCrLf & "    CloseFile book", unitName
+    SwapStartupBlock body, _
+        "Private Function OpenUpdateLedger(ByVal address As Object, ByVal isReadOnly As Boolean) As Workbook" & vbCrLf & "    Dim previousEvents As Boolean" & vbCrLf & "    Dim security As MsoAutomationSecurity" & vbCrLf & "    Dim errorNumber As Long" & vbCrLf & "    Dim source As String" & vbCrLf & "    Dim description As String" & vbCrLf & "" & vbCrLf & "    If Not isReadOnly Then" & vbCrLf & "        Select Case LCase$(Trim$(CStr(address(""ファイル名""))))" & vbCrLf & "            Case ""controller02.xlsm"", ""controller03.xlsm""" & vbCrLf & _
+        "                Err.Raise COMMIT_ERROR, ""OpenUpdateLedger"", ""The original settings books cannot be write targets.""" & vbCrLf & "        End Select" & vbCrLf & "    End If" & vbCrLf & "    previousEvents = Application.EnableEvents" & vbCrLf & "    security = Application.AutomationSecurity" & vbCrLf & "    On Error GoTo Failed" & vbCrLf & "    Application.EnableEvents = False" & vbCrLf & "    Application.AutomationSecurity = msoAutomationSecurityForceDisable" & vbCrLf & "    If isReadOnly Then" & vbCrLf & "        Set OpenUpdateLedger = OpenFile(CStr(address(""フォルダURL"")), CStr(address(""ファイル名"")), True)" & vbCrLf & _
+        "    Else" & vbCrLf & "        Set OpenUpdateLedger = CheckoutWorkbook(CStr(address(""フォルダURL"")), CStr(address(""ファイル名"")))" & vbCrLf & "    End If" & vbCrLf & "Restore:" & vbCrLf & "    Application.AutomationSecurity = security" & vbCrLf & "    Application.EnableEvents = previousEvents" & vbCrLf & "    If errorNumber <> 0 Then" & vbCrLf & "        On Error GoTo 0" & vbCrLf & "        Err.Raise errorNumber, source, description" & vbCrLf & "    End If" & vbCrLf & "    Exit Function" & vbCrLf & "Failed:" & vbCrLf & "    errorNumber = Err.number" & vbCrLf & "    source = Err.source" & vbCrLf & _
+        "    description = Err.description" & vbCrLf & "    Resume Restore" & vbCrLf & "End Function" & vbCrLf & "", _
+        "", unitName
+    SwapStartupBlock body, _
+        "    Dim book As Workbook" & vbCrLf & "    Dim errorNumber As Long" & vbCrLf & "    Dim errorSource As String" & vbCrLf & "    Dim description As String" & vbCrLf & "" & vbCrLf & "    On Error GoTo Failed" & vbCrLf & "    Set book = OpenUpdateLedger(address, True)" & vbCrLf & "    If Not book.ReadOnly Then Err.Raise COMMIT_ERROR, ""ReadUpdateSource"", ""Source did not open read-only.""" & vbCrLf & "    ReadUpdateSource = ReadLedgerSheet(book.Worksheets(CStr(address(""シート名""))), address)" & vbCrLf & "    CloseFile book" & vbCrLf & "    Exit Function" & vbCrLf & "Failed:" & vbCrLf & "    errorNumber = Err.number" & vbCrLf & _
+        "    errorSource = Err.source" & vbCrLf & "    description = Err.description" & vbCrLf & "    Err.Clear" & vbCrLf & "    On Error Resume Next" & vbCrLf & "    CloseFile book" & vbCrLf & "    If Err.number <> 0 Then description = description & "" / Close: "" & Err.description" & vbCrLf & "    On Error GoTo 0" & vbCrLf & "    Err.Raise errorNumber, errorSource, description", _
+        "    ReadUpdateSource = ReadLedger(address)", unitName
+    SwapStartupBlock body, _
+        "    Set book = OpenUpdateLedger(target(""Address""), True)", _
+        "    Set book = OpenLedgerFile(target(""Address""), True)", unitName
+    SwapStartupBlock body, _
+        "    FinishCheckout book, True", _
+        "    CloseFile book, True", unitName
+    SwapStartupBlock body, _
+        "    Set book = target(""Book"")" & vbCrLf & "    If book.ReadOnly Then Err.Raise COMMIT_ERROR, , ""排他対象が読取専用です。""" & vbCrLf & "    If InStr(1, book.FullName, ""://"") > 0 Then" & vbCrLf & "        If Not book.CanCheckIn Or book.AutoSaveOn Then Err.Raise COMMIT_ERROR, , ""排他状態を再確認できません。""" & vbCrLf & "    End If", _
+        "    Set book = target(""Book"")", unitName
+    SwapStartupBlock body, _
+        "    Set book = OpenUpdateLedger(address, False)", _
+        "    Set book = OpenLedgerFile(address, False)", unitName
+    SwapStartupBlock body, _
+        "Private Sub PrepareWriteBackup(ByVal context As Object, ByVal target As Object, ByVal isRestore As Boolean)" & vbCrLf & "    Dim kind As String" & vbCrLf & "    Dim id As String" & vbCrLf & "    Dim address As Object" & vbCrLf & "    Dim book As Workbook" & vbCrLf & "    Dim data As Variant" & vbCrLf & "    Dim BackupId As String" & vbCrLf & "" & vbCrLf & "    id = target(""Identifier"")" & vbCrLf & "    kind = ""Daily""" & vbCrLf & "    BackupId = WriteText(context, ""OperationId"") & ""/"" & id" & vbCrLf & "    If isRestore Then" & vbCrLf & "        kind = ""BeforeRestore""" & vbCrLf & _
+        "        BackupId = BackupId & ""/before""" & vbCrLf & "    Else" & vbCrLf & "        target(""BackupId"") = FindDailySafetyBackup(context, id)" & vbCrLf & "        If Len(target(""BackupId"")) > 0 Then Exit Sub" & vbCrLf & "    End If" & vbCrLf & "    Set address = target(""Address"")" & vbCrLf & "    Set book = target(""Book"")" & vbCrLf & "    data = ReadLedgerSheet(book.Worksheets(CStr(address(""シート名""))), address)" & vbCrLf & "    StoreSafetyBackup context, Array(kind, BackupId, id, address), data" & vbCrLf & "    target(""BackupId"") = BackupId", _
+        "Private Sub PrepareRestoreBackup(ByVal context As Object, ByVal target As Object)" & vbCrLf & "    Dim address As Object, data As Variant, backupId As String, id As String" & vbCrLf & "    id = target(""Identifier"")" & vbCrLf & "    backupId = WriteText(context, ""OperationId"") & ""/"" & id & ""/before""" & vbCrLf & "    Set address = target(""Address"")" & vbCrLf & "    data = ReadLedgerSheet(target(""Book"").Worksheets(CStr(address(""シート名""))), address)" & vbCrLf & "    StoreSafetyBackup context, Array(""BeforeRestore"", backupId, id, address), data" & vbCrLf & "    target(""BackupId"") = backupId", unitName
+    SwapStartupBlock body, _
+        "        If target(""HasWrites"") Then PrepareWriteBackup safety, target, hasRestore", _
+        "        If hasRestore And target(""HasWrites"") Then PrepareRestoreBackup safety, target", unitName
+    SwapStartupBlock body, _
+        "        Exit Function" & vbCrLf & "    End If" & vbCrLf & "", _
+        "        Exit Function" & vbCrLf & "    End If" & vbCrLf & "" & vbCrLf & "    If Not hasRestore And Not plan.Exists(""RecoveryOf"") Then" & vbCrLf & "        If WriteText(safety, ""DailyChecked"") <> CStr(Date) Then" & vbCrLf & "            result(""BackupWarning"") = MaintainBackupSet(policy)" & vbCrLf & "            If Len(result(""BackupWarning"")) = 0 Then safety(""DailyChecked"") = CStr(Date)" & vbCrLf & "        End If" & vbCrLf & "    End If", unitName
 End Sub
