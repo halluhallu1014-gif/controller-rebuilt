@@ -1,0 +1,1005 @@
+﻿Option Explicit
+
+Public Sub CorrectControllerImprovements()
+    Dim names As Variant, code(0 To 6) As Object, old(0 To 6) As String
+    Dim targets As Variant, fingerprints As Variant, i As Long, written As Long
+    Dim message As String, eventsEnabled As Boolean, restoreFailed As Boolean
+    eventsEnabled = Application.EnableEvents
+    On Error GoTo Failed
+    If ThisWorkbook.ReadOnly Or ThisWorkbook.AutoSaveOn Or Not ThisWorkbook.Saved Then
+        Err.Raise 5, , "自動保存を切り、編集できるテスト用ブックを保存してから実行してください。"
+    End If
+    names = Array("LedgerUpdatePlanning", "ControllerStartup", "LedgerMain", "LedgerUpdateCommit", "LedgerSystem", "LedgerGroupOne", "LedgerSafetyBackup")
+    fingerprints = Array(1759468287#, 35989070#, 1568361916#, 166855258#, 767960419#, 996338343#, 934722927#)
+    targets = Array(610618024#, 1737578479#, 13191372#, 2064966898#, 1384071588#, 1453631675#, 1986955071#)
+    For i = 0 To 6
+        Set code(i) = ThisWorkbook.VBProject.VBComponents(names(i)).CodeModule
+        old(i) = code(i).Lines(1, code(i).CountOfLines)
+        If WeeklyCodeMark(old(i)) <> fingerprints(i) Then Err.Raise 5, , "適用済み、または対象外の版です。 " & names(i)
+    Next i
+    Application.EnableEvents = False
+    written = 1
+    code(0).DeleteLines 527, 1
+    code(0).InsertLines 527, "                If isCombined Then" & vbCrLf & _
+        "                    If Not IsWeeklyCombinedHeading(LedgerHeaderName(CStr(table(first, Match)))) Then GoTo BadPosition" & vbCrLf & _
+        "                ElseIf StrComp(LedgerHeaderName(CStr(table(first, Match))), header, vbTextCompare) <> 0 Then" & vbCrLf & _
+        "                    GoTo BadPosition" & vbCrLf & _
+        "                End If"
+    code(0).InsertLines 514, "        isCombined = (StrComp(CStr(id), ""CombinedCaseNumber"", vbTextCompare) = 0 And IsWeeklyCombinedHeading(header))" & vbCrLf & _
+        "        If isCombined And Len(position) = 0 Then header = ActualWeeklyCombinedHeading(header, sourceColumns, repeated)"
+    code(0).InsertLines 501, "    Dim isCombined As Boolean"
+    code(0).InsertLines 496, "Private Function ActualWeeklyCombinedHeading(ByVal expected As String, ByVal sourceColumns As Object, ByVal repeated As Object) As String" & vbCrLf & _
+        "    Dim label As Variant, found As String" & vbCrLf & _
+        "    For Each label In repeated.Keys" & vbCrLf & _
+        "        If IsWeeklyCombinedHeading(CStr(label)) Then GoTo Ambiguous" & vbCrLf & _
+        "    Next label" & vbCrLf & _
+        "    For Each label In sourceColumns.Keys" & vbCrLf & _
+        "        If IsWeeklyCombinedHeading(CStr(label)) Then" & vbCrLf & _
+        "            If Len(found) > 0 Then GoTo Ambiguous"
+    code(0).InsertLines 504, "            found = CStr(label)" & vbCrLf & _
+        "        End If" & vbCrLf & _
+        "    Next label" & vbCrLf & _
+        "    If Len(found) = 0 Then found = expected" & vbCrLf & _
+        "    ActualWeeklyCombinedHeading = found" & vbCrLf & _
+        "    Exit Function" & vbCrLf & _
+        "Ambiguous:" & vbCrLf & _
+        "    Err.Raise PLAN_ERROR, ""週次取込"", ""共通番号と枝番をまとめた列が複数あります。取込先を特定できないため、保存していません。"""
+    code(0).InsertLines 512, "End Function" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Function IsWeeklyCombinedHeading(ByVal label As String) As Boolean" & vbCrLf & _
+        "    Select Case label" & vbCrLf & _
+        "        Case ""共通番号枝番"", ""共通番号枝番号"", ""共通番号-枝番"", ""共通番号-枝番号"", _" & vbCrLf & _
+        "             ""共通番号－枝番"", ""共通番号－枝番号"", ""共通番号"" & ChrW$(&H2212) & ""枝番"", ""共通番号"" & ChrW$(&H2212) & ""枝番号"", _" & vbCrLf & _
+        "             ""共通番号‐枝番"", ""共通番号‐枝番号"", ""共通番号ハイフォン枝番"", ""共通番号ハイフォン枝番号"", _" & vbCrLf & _
+        "             ""共通番号ハイフン枝番"", ""共通番号ハイフン枝番号"""
+    code(0).InsertLines 520, "            IsWeeklyCombinedHeading = True" & vbCrLf & _
+        "    End Select" & vbCrLf & _
+        "End Function" & vbCrLf & _
+        ""
+    code(0).InsertLines 64, "End Function" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Function TryReadWeeklySource(ByVal address As Object, ByVal sourceId As String, _" & vbCrLf & _
+        "                                     ByVal confirmedSheet As String, ByRef data As Variant) As Boolean" & vbCrLf & _
+        "    Dim book As Workbook, sheet As Worksheet, candidate As Worksheet" & vbCrLf & _
+        "    Dim dialog As ControllerStartup, choice As String, expected As String" & vbCrLf & _
+        "    Dim failureNumber As Long, failureSource As String, failureText As String" & vbCrLf & _
+        ""
+    code(0).InsertLines 72, "    On Error GoTo Failed" & vbCrLf & _
+        "    Set book = OpenLedgerFile(address)" & vbCrLf & _
+        "    If Not book.ReadOnly Then Err.Raise PLAN_ERROR, ""TryReadWeeklySource"", ""取込元を読み取り専用で開けません。""" & vbCrLf & _
+        "    If Len(confirmedSheet) > 0 Then" & vbCrLf & _
+        "        For Each candidate In book.Worksheets" & vbCrLf & _
+        "            If StrComp(candidate.Name, confirmedSheet, vbTextCompare) = 0 Then" & vbCrLf & _
+        "                Set sheet = candidate" & vbCrLf & _
+        "                Exit For"
+    code(0).InsertLines 80, "            End If" & vbCrLf & _
+        "        Next candidate" & vbCrLf & _
+        "        If sheet Is Nothing Then Err.Raise PLAN_ERROR, ""TryReadWeeklySource"", ""確認したシートが見つかりません。週次取込をやり直してください。""" & vbCrLf & _
+        "        GoTo ReadSelected" & vbCrLf & _
+        "    End If" & vbCrLf & _
+        "    Select Case book.Worksheets.Count" & vbCrLf & _
+        "        Case 0" & vbCrLf & _
+        "            Err.Raise PLAN_ERROR, ""TryReadWeeklySource"", ""取込元にワークシートがありません。"""
+    code(0).InsertLines 88, "        Case 1" & vbCrLf & _
+        "            Set sheet = book.Worksheets(1)" & vbCrLf & _
+        "        Case Else" & vbCrLf & _
+        "            expected = WriteText(address, ""シート名"")" & vbCrLf & _
+        "            For Each candidate In book.Worksheets" & vbCrLf & _
+        "                If StrComp(candidate.Name, expected, vbTextCompare) = 0 Then" & vbCrLf & _
+        "                    Set sheet = candidate" & vbCrLf & _
+        "                    Exit For"
+    code(0).InsertLines 96, "                End If" & vbCrLf & _
+        "            Next candidate" & vbCrLf & _
+        "            If sheet Is Nothing Then" & vbCrLf & _
+        "                Set dialog = New ControllerStartup" & vbCrLf & _
+        "                choice = dialog.ChooseWeeklySheet(book)" & vbCrLf & _
+        "                Unload dialog" & vbCrLf & _
+        "                Set dialog = Nothing" & vbCrLf & _
+        "                If Len(choice) = 0 Then"
+    code(0).InsertLines 104, "                    CloseFile book" & vbCrLf & _
+        "                    Exit Function" & vbCrLf & _
+        "                End If" & vbCrLf & _
+        "                Set sheet = book.Worksheets(choice)" & vbCrLf & _
+        "            End If" & vbCrLf & _
+        "    End Select" & vbCrLf & _
+        "ReadSelected:" & vbCrLf & _
+        "    address(""シート名"") = sheet.Name"
+    code(0).InsertLines 112, "    CheckInputAddress address, sourceId" & vbCrLf & _
+        "    data = ReadLedgerSheet(sheet, address)" & vbCrLf & _
+        "    CloseFile book" & vbCrLf & _
+        "    TryReadWeeklySource = True" & vbCrLf & _
+        "    Exit Function" & vbCrLf & _
+        "Failed:" & vbCrLf & _
+        "    failureNumber = Err.Number" & vbCrLf & _
+        "    failureSource = Err.Source"
+    code(0).InsertLines 120, "    failureText = Err.Description" & vbCrLf & _
+        "    On Error Resume Next" & vbCrLf & _
+        "    If Not dialog Is Nothing Then Unload dialog" & vbCrLf & _
+        "    CloseFile book" & vbCrLf & _
+        "    On Error GoTo 0" & vbCrLf & _
+        "    Err.Raise failureNumber, ""週次取込 / "" & failureSource, failureText"
+    code(0).InsertLines 62, "    weeklyPlan.Add ""WeeklySourceSheet"", WriteText(address, ""シート名"")"
+    code(0).DeleteLines 54, 2
+    code(0).InsertLines 54, "    If Len(sourcePath) > 0 Then" & vbCrLf & _
+        "        If Not TryReadWeeklySource(address, sourceId, confirmedSheet, table) Then Exit Function" & vbCrLf & _
+        "    Else" & vbCrLf & _
+        "        CheckInputAddress address, sourceId" & vbCrLf & _
+        "        table = ReadUpdateSource(address)" & vbCrLf & _
+        "    End If"
+    code(0).DeleteLines 23, 1
+    code(0).InsertLines 23, "Public Function PlanLedgerWeekly(ByVal policy As Object, Optional ByVal sourcePath As String = """", _" & vbCrLf & _
+        "                                 Optional ByVal confirmedSheet As String = """") As Object"
+    written = 2
+    code(1).InsertLines 73, "" & vbCrLf & _
+        "Public Function ChooseWeeklySheet(ByVal book As Workbook) As String" & vbCrLf & _
+        "    Dim summary As MSForms.Label, sheet As Worksheet" & vbCrLf & _
+        "    Me.Caption = ""週次取込：シートを選択""" & vbCrLf & _
+        "    Me.Width = 430" & vbCrLf & _
+        "    Me.Height = 306" & vbCrLf & _
+        "    Set summary = Me.Controls.Add(""Forms.Label.1"")" & vbCrLf & _
+        "    summary.Move 16, 12, 392, 36"
+    code(1).InsertLines 81, "    summary.Caption = ""取込元のシートを選んでください。"" & vbCrLf & book.Name" & vbCrLf & _
+        "    Set weeklySheets = Me.Controls.Add(""Forms.ListBox.1"")" & vbCrLf & _
+        "    weeklySheets.Move 16, 54, 392, 170" & vbCrLf & _
+        "    For Each sheet In book.Worksheets" & vbCrLf & _
+        "        weeklySheets.AddItem sheet.Name" & vbCrLf & _
+        "    Next sheet" & vbCrLf & _
+        "    Set launch = Me.Controls.Add(""Forms.CommandButton.1"")" & vbCrLf & _
+        "    Set Cancel = Me.Controls.Add(""Forms.CommandButton.1"")"
+    code(1).InsertLines 89, "    launch.Move 209, 235, 94, 26" & vbCrLf & _
+        "    Cancel.Move 314, 235, 94, 26" & vbCrLf & _
+        "    launch.Caption = ""選択""" & vbCrLf & _
+        "    Cancel.Caption = ""キャンセル""" & vbCrLf & _
+        "    launch.Default = True" & vbCrLf & _
+        "    Cancel.Cancel = True" & vbCrLf & _
+        "    launch.Enabled = False" & vbCrLf & _
+        "    Me.Show vbModal"
+    code(1).InsertLines 97, "    ChooseWeeklySheet = weeklySelection" & vbCrLf & _
+        "End Function" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub WeeklySheets_Click()" & vbCrLf & _
+        "    launch.Enabled = weeklySheets.ListIndex >= 0" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub WeeklySheets_DblClick(ByVal Cancel As MSForms.ReturnBoolean)"
+    code(1).InsertLines 105, "    Launch_Click" & vbCrLf & _
+        "End Sub"
+    code(1).InsertLines 58, "    If Not weeklySheets Is Nothing Then" & vbCrLf & _
+        "        If weeklySheets.ListIndex < 0 Then Exit Sub" & vbCrLf & _
+        "        weeklySelection = CStr(weeklySheets.List(weeklySheets.ListIndex, 0))" & vbCrLf & _
+        "        Me.Hide" & vbCrLf & _
+        "        Exit Sub" & vbCrLf & _
+        "    End If"
+    code(1).InsertLines 9, "Private WithEvents weeklySheets As MSForms.ListBox" & vbCrLf & _
+        "Private weeklySelection As String"
+    written = 3
+    code(2).InsertLines 2206, "" & vbCrLf & _
+        "Private Sub SetupDetailLayout()" & vbCrLf & _
+        "    Dim index As Long, control As MSForms.CommandButton" & vbCrLf & _
+        "    Dim label As MSForms.Label" & vbCrLf & _
+        "    Set detailIdentity = New Collection" & vbCrLf & _
+        "    For index = 1 To 4" & vbCrLf & _
+        "        Set label = DetailPane.Controls.Add(""Forms.Label.1"", ""DetailIdentity"" & index, True)" & vbCrLf & _
+        "        label.Move 9 + (index - 1) * 140, 7, 136, 43"
+    code(2).InsertLines 2214, "        label.BackColor = RGB(231, 242, 235)" & vbCrLf & _
+        "        label.ForeColor = RGB(30, 65, 46)" & vbCrLf & _
+        "        label.Font.Size = 10" & vbCrLf & _
+        "        detailIdentity.Add label" & vbCrLf & _
+        "    Next index" & vbCrLf & _
+        "    Set detailWorkTab = DetailPane.Controls.Add(""Forms.CommandButton.1"", ""DetailWorkTab"", True)" & vbCrLf & _
+        "    Set detailBasicTab = DetailPane.Controls.Add(""Forms.CommandButton.1"", ""DetailBasicTab"", True)" & vbCrLf & _
+        "    Set detailEditBasic = DetailPane.Controls.Add(""Forms.CommandButton.1"", ""DetailEditBasic"", True)"
+    code(2).InsertLines 2222, "    Set detailPageBack = DetailPane.Controls.Add(""Forms.CommandButton.1"", ""DetailPageBack"", True)" & vbCrLf & _
+        "    Set detailPageNext = DetailPane.Controls.Add(""Forms.CommandButton.1"", ""DetailPageNext"", True)" & vbCrLf & _
+        "    Set detailPagesLabel = DetailPane.Controls.Add(""Forms.Label.1"", ""DetailPagesLabel"", True)" & vbCrLf & _
+        "    detailWorkTab.Move 9, 55, 90, 23" & vbCrLf & _
+        "    detailBasicTab.Move 103, 55, 90, 23" & vbCrLf & _
+        "    detailEditBasic.Move 202, 55, 106, 23" & vbCrLf & _
+        "    detailPageBack.Move 355, 55, 63, 23" & vbCrLf & _
+        "    detailPagesLabel.Move 424, 59, 66, 18"
+    code(2).InsertLines 2230, "    detailPageNext.Move 492, 55, 73, 23" & vbCrLf & _
+        "    detailWorkTab.Caption = ""処理内容""" & vbCrLf & _
+        "    detailBasicTab.Caption = ""基本情報""" & vbCrLf & _
+        "    detailEditBasic.Caption = ""基本情報を訂正""" & vbCrLf & _
+        "    detailPageBack.Caption = ""前へ""" & vbCrLf & _
+        "    detailPageNext.Caption = ""次へ""" & vbCrLf & _
+        "    EntryD.Move 9, 82, 556, 180" & vbCrLf & _
+        "    EntryD.ScrollBars = fmScrollBarsNone"
+    code(2).InsertLines 2238, "    DetailCalendar.Visible = False" & vbCrLf & _
+        "    DetailCalendar.TabStop = False" & vbCrLf & _
+        "    CopyNameButton.Move 9, 267, 78, 22" & vbCrLf & _
+        "    CopyAddressButton.Move 91, 267, 78, 22" & vbCrLf & _
+        "    CopyCommonButton.Move 173, 267, 92, 22" & vbCrLf & _
+        "    OriginalButton.Move 269, 267, 111, 22" & vbCrLf & _
+        "    OriginalButton.Caption = ""署別ファイルを開く""" & vbCrLf & _
+        "    Set detailBackSearch = DetailPane.Controls.Add(""Forms.CommandButton.1"", ""DetailBackSearch"", True)"
+    code(2).InsertLines 2246, "    detailBackSearch.Move 384, 267, 90, 22" & vbCrLf & _
+        "    detailBackSearch.Caption = ""検索結果へ戻る""" & vbCrLf & _
+        "    UpdateButton.Move 478, 267, 87, 22" & vbCrLf & _
+        "    UpdateButton.Caption = ""変更を保存""" & vbCrLf & _
+        "    RelatedRows.Move RelatedRows.Left, DetailPane.Top + 294, RelatedRows.Width, 62" & vbCrLf & _
+        "    RelatedPrevious.Move 9, 362, 75, 23" & vbCrLf & _
+        "    RelatedNext.Move 90, 362, 75, 23" & vbCrLf & _
+        "    RelatedCount.Move 178, 367"
+    code(2).InsertLines 2254, "    For index = 1 To 8" & vbCrLf & _
+        "        Set control = DetailPane.Controls.Add(""Forms.CommandButton.1"", ""DetailDate"" & index, False)" & vbCrLf & _
+        "        control.Caption = ""日付""" & vbCrLf & _
+        "        Select Case index" & vbCrLf & _
+        "            Case 1: Set detailDate1 = control" & vbCrLf & _
+        "            Case 2: Set detailDate2 = control" & vbCrLf & _
+        "            Case 3: Set detailDate3 = control" & vbCrLf & _
+        "            Case 4: Set detailDate4 = control"
+    code(2).InsertLines 2262, "            Case 5: Set detailDate5 = control" & vbCrLf & _
+        "            Case 6: Set detailDate6 = control" & vbCrLf & _
+        "            Case 7: Set detailDate7 = control" & vbCrLf & _
+        "            Case 8: Set detailDate8 = control" & vbCrLf & _
+        "        End Select" & vbCrLf & _
+        "    Next index" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        ""
+    code(2).InsertLines 2270, "Private Function DetailCaptionText(ByVal keys As Variant) As String" & vbCrLf & _
+        "    Dim key As Variant, header As String, values As Object, value As Variant" & vbCrLf & _
+        "    Set values = detail(""Fields"")" & vbCrLf & _
+        "    For Each key In keys" & vbCrLf & _
+        "        header = CStr(key)" & vbCrLf & _
+        "        If fields.Exists(header) Then header = FieldHeader(fields, header)" & vbCrLf & _
+        "        If values.Exists(header) Then" & vbCrLf & _
+        "            value = values(header)"
+    code(2).InsertLines 2278, "            If Not IsError(value) And Not IsNull(value) Then DetailCaptionText = Trim$(CStr(value))" & vbCrLf & _
+        "            If Len(DetailCaptionText) > 0 Then Exit Function" & vbCrLf & _
+        "        End If" & vbCrLf & _
+        "    Next key" & vbCrLf & _
+        "    DetailCaptionText = ""―""" & vbCrLf & _
+        "End Function" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub PrepareDetailTabs()"
+    code(2).InsertLines 2286, "    Dim index As Long, box As MSForms.TextBox" & vbCrLf & _
+        "    Dim title As MSForms.Label, fieldKey As String, group As Long" & vbCrLf & _
+        "    Dim labels As Variant, optionsForLabel As Variant" & vbCrLf & _
+        "    labels = Array(""氏名"", ""共通番号"", ""番号"", ""署名"")" & vbCrLf & _
+        "    optionsForLabel = Array(Array(""Name"", ""PersonName"", ""CustomerName"", ""氏名"", ""氏名法人名"", ""氏名・法人名""), _" & vbCrLf & _
+        "        Array(""CommonNumber"", ""共通番号""), Array(""番号""), Array(""OfficeName"", ""署名""))" & vbCrLf & _
+        "    For index = 1 To 4" & vbCrLf & _
+        "        detailIdentity(index).Caption = labels(index - 1) & vbCrLf & DetailCaptionText(optionsForLabel(index - 1))"
+    code(2).InsertLines 2294, "    Next index" & vbCrLf & _
+        "    Set detailWritable = WriteDictionary()" & vbCrLf & _
+        "    detailMemoIndex = 0" & vbCrLf & _
+        "    Set detailWorkFields = New Collection" & vbCrLf & _
+        "    Set detailBasicFields = New Collection" & vbCrLf & _
+        "    For index = 1 To 64" & vbCrLf & _
+        "        Set box = EntryD.Controls(""ValueD"" & index)" & vbCrLf & _
+        "        Set title = EntryD.Controls(""TitleD"" & index)"
+    code(2).InsertLines 2302, "        If title.Visible Or Len(title.Caption) > 0 Then" & vbCrLf & _
+        "            If Len(box.Tag) > 0 And Not box.Locked Then detailWritable(box.Tag) = True" & vbCrLf & _
+        "            If Len(box.Tag) > 0 Then" & vbCrLf & _
+        "                fieldKey = box.Tag" & vbCrLf & _
+        "                group = DetailFieldGroup(fieldKey, title.Caption)" & vbCrLf & _
+        "                If group = 1 Then" & vbCrLf & _
+        "                    If detailMemoIndex = 0 And (LCase$(fieldKey) = ""memo"" Or title.Caption = ""メモ"" Or title.Caption = ""備考"") Then" & vbCrLf & _
+        "                        detailMemoIndex = index"
+    code(2).InsertLines 2310, "                    Else" & vbCrLf & _
+        "                        detailWorkFields.Add index" & vbCrLf & _
+        "                    End If" & vbCrLf & _
+        "                Else" & vbCrLf & _
+        "                    detailBasicFields.Add index" & vbCrLf & _
+        "                End If" & vbCrLf & _
+        "            End If" & vbCrLf & _
+        "        End If"
+    code(2).InsertLines 2318, "    Next index" & vbCrLf & _
+        "    detailEditable = UpdateButton.Enabled" & vbCrLf & _
+        "    detailBasicUnlocked = False" & vbCrLf & _
+        "    detailBasicSelected = False" & vbCrLf & _
+        "    detailPageNumber = 1" & vbCrLf & _
+        "    RenderDetailTab" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        ""
+    code(2).InsertLines 2326, "Private Function DetailFieldGroup(ByVal key As String, ByVal heading As String) As Long" & vbCrLf & _
+        "    Select Case LCase$(key)" & vbCrLf & _
+        "        Case ""status"", ""statuscode"", ""processingtype"", ""processdate"", ""processingdate"", ""draftdate"", _" & vbCrLf & _
+        "             ""approveddate"", ""approvalnumber"", ""inquirynumber"", ""completeddate"", ""memo"", ""notes""" & vbCrLf & _
+        "            DetailFieldGroup = 1" & vbCrLf & _
+        "    End Select" & vbCrLf & _
+        "    If heading Like ""*処理*"" Or heading Like ""*決裁*"" Or heading Like ""*問*合*番号*"" Or _" & vbCrLf & _
+        "       heading Like ""*進捗*"" Or heading Like ""*起案*"" Or heading Like ""*完了*"" Or _"
+    code(2).InsertLines 2334, "       heading = ""状態"" Or heading = ""メモ"" Or heading = ""備考"" Then DetailFieldGroup = 1" & vbCrLf & _
+        "End Function" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub RenderDetailTab()" & vbCrLf & _
+        "    Dim entries As Collection, title As MSForms.Label, box As MSForms.TextBox, control As MSForms.CommandButton" & vbCrLf & _
+        "    Dim index As Long, slot As Long, record As Long, column As Long" & vbCrLf & _
+        "    Dim x As Single, y As Single, canEdit As Boolean, hasCalendar As Boolean, pageSize As Long" & vbCrLf & _
+        "    If detailBasicSelected Then Set entries = detailBasicFields Else Set entries = detailWorkFields"
+    code(2).InsertLines 2342, "    pageSize = 8" & vbCrLf & _
+        "    If Not detailBasicSelected And detailMemoIndex > 0 Then pageSize = 6" & vbCrLf & _
+        "    detailPageMax = (entries.Count + pageSize - 1) \ pageSize" & vbCrLf & _
+        "    If detailPageMax = 0 Then detailPageMax = 1" & vbCrLf & _
+        "    detailPageBack.Visible = (detailPageMax > 1)" & vbCrLf & _
+        "    detailPageNext.Visible = detailPageBack.Visible" & vbCrLf & _
+        "    detailPagesLabel.Visible = detailPageBack.Visible" & vbCrLf & _
+        "    detailPageBack.Enabled = (detailPageNumber > 1)"
+    code(2).InsertLines 2350, "    detailPageNext.Enabled = (detailPageNumber < detailPageMax)" & vbCrLf & _
+        "    detailPagesLabel.Caption = detailPageNumber & "" / "" & detailPageMax" & vbCrLf & _
+        "    detailWorkTab.Font.Bold = Not detailBasicSelected" & vbCrLf & _
+        "    detailBasicTab.Font.Bold = detailBasicSelected" & vbCrLf & _
+        "    detailEditBasic.Visible = detailBasicSelected And detailEditable" & vbCrLf & _
+        "    detailEditBasic.Enabled = Not detailBasicUnlocked" & vbCrLf & _
+        "    For index = 1 To 64" & vbCrLf & _
+        "        EntryD.Controls(""ValueD"" & index).Visible = False"
+    code(2).InsertLines 2358, "        EntryD.Controls(""TitleD"" & index).Visible = False" & vbCrLf & _
+        "    Next index" & vbCrLf & _
+        "    For slot = 1 To 8" & vbCrLf & _
+        "        Set control = DetailPane.Controls(""DetailDate"" & slot)" & vbCrLf & _
+        "        control.Visible = False" & vbCrLf & _
+        "        control.Tag = """"" & vbCrLf & _
+        "        record = (detailPageNumber - 1) * pageSize + slot" & vbCrLf & _
+        "        If slot <= pageSize And record <= entries.Count Then"
+    code(2).InsertLines 2366, "            index = CLng(entries(record))" & vbCrLf & _
+        "            Set box = EntryD.Controls(""ValueD"" & index)" & vbCrLf & _
+        "            Set title = EntryD.Controls(""TitleD"" & index)" & vbCrLf & _
+        "            canEdit = detailEditable And detailWritable.Exists(box.Tag)" & vbCrLf & _
+        "            box.Locked = Not (canEdit And (Not detailBasicSelected Or detailBasicUnlocked))" & vbCrLf & _
+        "            If box.Locked Then box.BackColor = RGB(235, 241, 237) Else box.BackColor = RGB(255, 255, 255)" & vbCrLf & _
+        "            hasCalendar = False" & vbCrLf & _
+        "            If Len(box.Tag) > 0 And Not box.Locked Then hasCalendar = (LCase$(WriteText(fields(box.Tag), ""データ変換種別"")) = ""date"")"
+    code(2).InsertLines 2374, "            column = (slot - 1) Mod 2" & vbCrLf & _
+        "            x = 4 + column * 273" & vbCrLf & _
+        "            y = 3 + ((slot - 1) \ 2) * 43" & vbCrLf & _
+        "            title.Move x, y, 264, 16" & vbCrLf & _
+        "            box.Move x, y + 17, IIf(hasCalendar, 221, 264), 22" & vbCrLf & _
+        "            title.Visible = True" & vbCrLf & _
+        "            box.Visible = True" & vbCrLf & _
+        "            If hasCalendar Then"
+    code(2).InsertLines 2382, "                control.Move EntryD.Left + x + 225, EntryD.Top + y + 17, 39, 21" & vbCrLf & _
+        "                control.Tag = box.Name" & vbCrLf & _
+        "                control.Visible = True" & vbCrLf & _
+        "                control.ZOrder 0" & vbCrLf & _
+        "            End If" & vbCrLf & _
+        "        End If" & vbCrLf & _
+        "    Next slot" & vbCrLf & _
+        "    If Not detailBasicSelected And detailMemoIndex > 0 Then"
+    code(2).InsertLines 2390, "        Set box = EntryD.Controls(""ValueD"" & detailMemoIndex)" & vbCrLf & _
+        "        Set title = EntryD.Controls(""TitleD"" & detailMemoIndex)" & vbCrLf & _
+        "        title.Move 4, 131, 533, 15" & vbCrLf & _
+        "        box.Move 4, 147, 537, 27" & vbCrLf & _
+        "        box.MultiLine = True" & vbCrLf & _
+        "        box.Locked = Not (detailEditable And detailWritable.Exists(box.Tag))" & vbCrLf & _
+        "        If box.Locked Then box.BackColor = RGB(235, 241, 237) Else box.BackColor = RGB(255, 255, 255)" & vbCrLf & _
+        "        title.Visible = True"
+    code(2).InsertLines 2398, "        box.Visible = True" & vbCrLf & _
+        "    End If" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub ChangeDetailTab(ByVal isBasic As Boolean)" & vbCrLf & _
+        "    If isBusy Then Exit Sub" & vbCrLf & _
+        "    detailBasicSelected = isBasic" & vbCrLf & _
+        "    detailPageNumber = 1"
+    code(2).InsertLines 2406, "    RenderDetailTab" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub DetailWorkTab_Click()" & vbCrLf & _
+        "    ChangeDetailTab False" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub DetailBasicTab_Click()"
+    code(2).InsertLines 2414, "    ChangeDetailTab True" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub DetailEditBasic_Click()" & vbCrLf & _
+        "    If isBusy Or Not detailEditable Then Exit Sub" & vbCrLf & _
+        "    detailBasicUnlocked = True" & vbCrLf & _
+        "    RenderDetailTab" & vbCrLf & _
+        "End Sub"
+    code(2).InsertLines 2422, "" & vbCrLf & _
+        "Private Sub DetailPageBack_Click()" & vbCrLf & _
+        "    If isBusy Or detailPageNumber <= 1 Then Exit Sub" & vbCrLf & _
+        "    detailPageNumber = detailPageNumber - 1" & vbCrLf & _
+        "    RenderDetailTab" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub DetailPageNext_Click()"
+    code(2).InsertLines 2430, "    If isBusy Or detailPageNumber >= detailPageMax Then Exit Sub" & vbCrLf & _
+        "    detailPageNumber = detailPageNumber + 1" & vbCrLf & _
+        "    RenderDetailTab" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub DetailBackSearch_Click()" & vbCrLf & _
+        "    SearchMenu_Click" & vbCrLf & _
+        "End Sub"
+    code(2).InsertLines 2438, "" & vbCrLf & _
+        "Private Sub PickDetailDate(ByVal button As MSForms.CommandButton)" & vbCrLf & _
+        "    Dim target As MSForms.TextBox, calendarEntry As String, selected As Variant" & vbCrLf & _
+        "    On Error GoTo Failed" & vbCrLf & _
+        "    If isBusy Or Len(button.Tag) = 0 Then Exit Sub" & vbCrLf & _
+        "    Set target = EntryD.Controls(button.Tag)" & vbCrLf & _
+        "    If target.Locked Then Exit Sub" & vbCrLf & _
+        "    calendarEntry = WriteText(options, ""CalendarMacro"")"
+    code(2).InsertLines 2446, "    If Len(calendarEntry) = 0 Then" & vbCrLf & _
+        "        SetStatus ""会社のカレンダーが未接続です。""" & vbCrLf & _
+        "        Exit Sub" & vbCrLf & _
+        "    End If" & vbCrLf & _
+        "    selected = Application.Run(calendarEntry, Me, target)" & vbCrLf & _
+        "    ApplyLedgerCalendarSerial target, selected" & vbCrLf & _
+        "    Exit Sub" & vbCrLf & _
+        "Failed:"
+    code(2).InsertLines 2454, "    ReportError" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "" & vbCrLf & _
+        "Public Sub ApplyLedgerCalendarSerial(ByVal target As MSForms.TextBox, ByVal selected As Variant)" & vbCrLf & _
+        "    If target.Locked Or currentPane <> ""DetailPane"" Then Exit Sub" & vbCrLf & _
+        "    If Not (target.Parent Is EntryD) Then Exit Sub" & vbCrLf & _
+        "    If IsError(selected) Or IsNull(selected) Or IsEmpty(selected) Then Exit Sub"
+    code(2).InsertLines 2462, "    If VarType(selected) = vbBoolean Or Not IsNumeric(selected) Then Exit Sub" & vbCrLf & _
+        "    If CDbl(selected) < 1 Then Exit Sub" & vbCrLf & _
+        "    If Len(target.Tag) = 0 Then Exit Sub" & vbCrLf & _
+        "    If LCase$(WriteText(fields(target.Tag), ""データ変換種別"")) <> ""date"" Then Exit Sub" & vbCrLf & _
+        "    target.Value = DateText(CDbl(selected), DateFormat(target.Tag))" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub DetailDate1_Click()"
+    code(2).InsertLines 2470, "    PickDetailDate detailDate1" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub DetailDate2_Click()" & vbCrLf & _
+        "    PickDetailDate detailDate2" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub DetailDate3_Click()"
+    code(2).InsertLines 2478, "    PickDetailDate detailDate3" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub DetailDate4_Click()" & vbCrLf & _
+        "    PickDetailDate detailDate4" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub DetailDate5_Click()"
+    code(2).InsertLines 2486, "    PickDetailDate detailDate5" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub DetailDate6_Click()" & vbCrLf & _
+        "    PickDetailDate detailDate6" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub DetailDate7_Click()"
+    code(2).InsertLines 2494, "    PickDetailDate detailDate7" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub DetailDate8_Click()" & vbCrLf & _
+        "    PickDetailDate detailDate8" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub SetupExtractGuide()"
+    code(2).InsertLines 2502, "    Set extractQuick = ExtractPane.Controls.Add(""Forms.ComboBox.1"", ""ExtractQuick"", True)" & vbCrLf & _
+        "    Set extractGuide = ExtractPane.Controls.Add(""Forms.Label.1"", ""ExtractGuide"", True)" & vbCrLf & _
+        "    Set extractQuickLabel = ExtractPane.Controls.Add(""Forms.Label.1"", ""ExtractQuickLabel"", True)" & vbCrLf & _
+        "    extractQuickLabel.Move 10, 15, 82, 16" & vbCrLf & _
+        "    extractQuickLabel.Caption = ""よく使う条件""" & vbCrLf & _
+        "    extractQuick.Move 96, 12, 139, 21" & vbCrLf & _
+        "    extractQuick.Style = fmStyleDropDownList" & vbCrLf & _
+        "    extractQuick.AddItem ""今月分"""
+    code(2).InsertLines 2510, "    extractQuick.AddItem ""先月分""" & vbCrLf & _
+        "    extractQuick.AddItem ""期間指定なし""" & vbCrLf & _
+        "    extractGuide.Move 10, 42, 545, 18" & vbCrLf & _
+        "    extractGuide.BackColor = RGB(231, 242, 235)" & vbCrLf & _
+        "    ExtractButton.Caption = ""抽出する""" & vbCrLf & _
+        "    ExtractButton.Move 465, 11, 90, 23" & vbCrLf & _
+        "    Set extractAdvanced = ExtractPane.Controls.Add(""Forms.CommandButton.1"", ""ExtractAdvanced"", True)" & vbCrLf & _
+        "    extractAdvanced.Move 342, 11, 114, 23"
+    code(2).InsertLines 2518, "    ArrangeExtractMode" & vbCrLf & _
+        "    RefreshExtractGuide" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub ExtractQuick_Change()" & vbCrLf & _
+        "    Dim lower As Date, upper As Date, today As Date" & vbCrLf & _
+        "    If extractQuick.ListIndex < 0 Then Exit Sub" & vbCrLf & _
+        "    If extractQuick.ListIndex = 2 Then"
+    code(2).InsertLines 2526, "        FromDate.Value = """"" & vbCrLf & _
+        "        ToDate.Value = """"" & vbCrLf & _
+        "    Else" & vbCrLf & _
+        "        today = Date" & vbCrLf & _
+        "        lower = DateSerial(Year(today), Month(today) - extractQuick.ListIndex, 1)" & vbCrLf & _
+        "        upper = DateSerial(Year(lower), Month(lower) + 1, 0)" & vbCrLf & _
+        "        FromDate.Value = Format$(lower, ""yyyy/mm/dd"")" & vbCrLf & _
+        "        ToDate.Value = Format$(upper, ""yyyy/mm/dd"")"
+    code(2).InsertLines 2534, "    End If" & vbCrLf & _
+        "    ElapsedDays.Value = """"" & vbCrLf & _
+        "    extractBaseDate = Empty" & vbCrLf & _
+        "    RefreshExtractGuide" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub RefreshExtractGuide()" & vbCrLf & _
+        "    Dim office As String, period As String, heading As String"
+    code(2).InsertLines 2542, "    If extractGuide Is Nothing Then Exit Sub" & vbCrLf & _
+        "    office = Trim$(ExtractOffice.Text)" & vbCrLf & _
+        "    If Len(office) = 0 Then office = ""全署""" & vbCrLf & _
+        "    period = ""期間指定なし""" & vbCrLf & _
+        "    If Len(FromDate.Text) > 0 Or Len(ToDate.Text) > 0 Then period = FromDate.Text & "" ～ "" & ToDate.Text" & vbCrLf & _
+        "    If Len(ElapsedDays.Text) > 0 Then period = period & ""（経過 "" & ElapsedDays.Text & "" 日）""" & vbCrLf & _
+        "    heading = ""日付""" & vbCrLf & _
+        "    If fields.Exists(CStr(options(""ExtractDateField""))) Then heading = WriteText(fields(options(""ExtractDateField"")), ""項目名"")"
+    code(2).InsertLines 2550, "    extractGuide.Caption = ""対象： "" & office & "" ／ "" & heading & ""： "" & period" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub FromDate_Change()" & vbCrLf & _
+        "    RefreshExtractGuide" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub ToDate_Change()"
+    code(2).InsertLines 2558, "    RefreshExtractGuide" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub ExtractOffice_Change()" & vbCrLf & _
+        "    RefreshExtractGuide" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub ElapsedDays_Change()"
+    code(2).InsertLines 2566, "    RefreshExtractGuide" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub SearchText_Enter()" & vbCrLf & _
+        "    SearchText.IMEMode = fmIMEModeHiragana" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub SearchText_KeyDown(ByVal KeyCode As MSForms.ReturnInteger, ByVal Shift As Integer)"
+    code(2).InsertLines 2574, "    If KeyCode <> vbKeyReturn Or Shift <> 0 Then Exit Sub" & vbCrLf & _
+        "    KeyCode = 0" & vbCrLf & _
+        "    SearchButton.SetFocus" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub LoadLedgersQuietly()" & vbCrLf & _
+        "    RunQuietLedgerTask False" & vbCrLf & _
+        "End Sub"
+    code(2).InsertLines 2582, "" & vbCrLf & _
+        "Private Sub MaintainBackupsQuietly()" & vbCrLf & _
+        "    RunQuietLedgerTask True" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub RunQuietLedgerTask(ByVal backup As Boolean)" & vbCrLf & _
+        "    Dim oldScreen As Boolean, wasVisible As Boolean, errorNumber As Long" & vbCrLf & _
+        "    Dim failure As String, source As String, taskName As String"
+    code(2).InsertLines 2590, "    oldScreen = Application.ScreenUpdating" & vbCrLf & _
+        "    wasVisible = Me.Visible" & vbCrLf & _
+        "    On Error GoTo Failed" & vbCrLf & _
+        "    If backup Then taskName = ""バックアップを確認中"" Else taskName = ""管理簿を読み込み中""" & vbCrLf & _
+        "    ShowQuietProgress taskName, wasVisible" & vbCrLf & _
+        "    Application.ScreenUpdating = False" & vbCrLf & _
+        "    If backup Then" & vbCrLf & _
+        "        MaintainDailyBackups policy, Me"
+    code(2).InsertLines 2598, "    Else" & vbCrLf & _
+        "        ReloadLedgers settingsBook, """", Me" & vbCrLf & _
+        "    End If" & vbCrLf & _
+        "Restore:" & vbCrLf & _
+        "    If Not wasVisible And Me.Visible Then Me.Hide" & vbCrLf & _
+        "    HideQuietProgress" & vbCrLf & _
+        "    Application.ScreenUpdating = oldScreen" & vbCrLf & _
+        "    If errorNumber <> 0 Then"
+    code(2).InsertLines 2606, "        On Error GoTo 0" & vbCrLf & _
+        "        Err.Raise errorNumber, source, failure" & vbCrLf & _
+        "    End If" & vbCrLf & _
+        "    Exit Sub" & vbCrLf & _
+        "Failed:" & vbCrLf & _
+        "    errorNumber = Err.Number" & vbCrLf & _
+        "    failure = Err.Description" & vbCrLf & _
+        "    source = Err.Source"
+    code(2).InsertLines 2614, "    Resume Restore" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub ShowQuietProgress(ByVal taskName As String, ByVal wasVisible As Boolean)" & vbCrLf & _
+        "    On Error GoTo NoDisplay" & vbCrLf & _
+        "    If quietProgress Is Nothing Then" & vbCrLf & _
+        "        Set quietProgress = Me.Controls.Add(""Forms.Frame.1"", ""QuietProgress"", False)" & vbCrLf & _
+        "        quietProgress.Move 0, 0, Me.InsideWidth, Me.InsideHeight"
+    code(2).InsertLines 2622, "        quietProgress.Caption = """"" & vbCrLf & _
+        "        quietProgress.BackColor = RGB(244, 248, 245)" & vbCrLf & _
+        "        Set quietText = quietProgress.Controls.Add(""Forms.Label.1"", ""QuietText"", True)" & vbCrLf & _
+        "        Set quietTrack = quietProgress.Controls.Add(""Forms.Label.1"", ""QuietTrack"", True)" & vbCrLf & _
+        "        Set quietFill = quietProgress.Controls.Add(""Forms.Label.1"", ""QuietFill"", False)" & vbCrLf & _
+        "        quietText.Move (quietProgress.Width - 322) / 2, quietProgress.Height / 2 - 29, 322, 21" & vbCrLf & _
+        "        quietText.Font.Size = 12" & vbCrLf & _
+        "        quietText.ForeColor = RGB(28, 62, 46)"
+    code(2).InsertLines 2630, "        quietTrack.Move quietText.Left, quietText.Top + 27, 322, 12" & vbCrLf & _
+        "        quietTrack.BackColor = RGB(209, 224, 214)" & vbCrLf & _
+        "        quietFill.Move quietTrack.Left, quietTrack.Top, 1, quietTrack.Height" & vbCrLf & _
+        "        quietFill.BackColor = RGB(42, 129, 87)" & vbCrLf & _
+        "    End If" & vbCrLf & _
+        "    quietProgress.Visible = True" & vbCrLf & _
+        "    quietProgress.ZOrder 0" & vbCrLf & _
+        "    UpdateQuietProgress taskName"
+    code(2).InsertLines 2638, "    If Not wasVisible Then Me.Show vbModeless" & vbCrLf & _
+        "    Me.Repaint" & vbCrLf & _
+        "    Exit Sub" & vbCrLf & _
+        "NoDisplay:" & vbCrLf & _
+        "    HideQuietProgress" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Public Sub UpdateQuietProgress(ByVal taskName As String, Optional ByVal completed As Long = 0, Optional ByVal total As Long = 0)"
+    code(2).InsertLines 2646, "    On Error GoTo NoDisplay" & vbCrLf & _
+        "    If quietProgress Is Nothing Then Exit Sub" & vbCrLf & _
+        "    If Not quietProgress.Visible Then Exit Sub" & vbCrLf & _
+        "    quietText.Caption = taskName & ""…""" & vbCrLf & _
+        "    quietFill.Visible = False" & vbCrLf & _
+        "    If total > 0 Then" & vbCrLf & _
+        "        quietText.Caption = taskName & ""  "" & completed & "" / "" & total" & vbCrLf & _
+        "        If completed > 0 Then"
+    code(2).InsertLines 2654, "            quietFill.Width = quietTrack.Width * completed / total" & vbCrLf & _
+        "            quietFill.Visible = True" & vbCrLf & _
+        "            quietFill.ZOrder 0" & vbCrLf & _
+        "        End If" & vbCrLf & _
+        "    End If" & vbCrLf & _
+        "    Me.Repaint" & vbCrLf & _
+        "NoDisplay:" & vbCrLf & _
+        "End Sub"
+    code(2).InsertLines 2662, "" & vbCrLf & _
+        "Private Sub HideQuietProgress()" & vbCrLf & _
+        "    On Error GoTo NoDisplay" & vbCrLf & _
+        "    If Not quietProgress Is Nothing Then quietProgress.Visible = False" & vbCrLf & _
+        "NoDisplay:" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub ExtractAdvanced_Click()"
+    code(2).InsertLines 2670, "    If isBusy Then Exit Sub" & vbCrLf & _
+        "    isExtractAdvanced = Not isExtractAdvanced" & vbCrLf & _
+        "    ArrangeExtractMode" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub ArrangeExtractMode()" & vbCrLf & _
+        "    Dim name As Variant, element As MSForms.Control" & vbCrLf & _
+        "    For Each name In Array(""LabelPresetId"", ""PresetId"", ""LabelPresetName"", ""PresetName"", ""LoadPresetButton"", _"
+    code(2).InsertLines 2678, "                           ""NewPresetButton"", ""OverwritePresetButton"", ""DeletePresetButton"", ""LabelFromDate"", _" & vbCrLf & _
+        "                           ""FromDate"", ""LabelToDate"", ""ToDate"", ""LabelElapsedDays"", ""ElapsedDays"", _" & vbCrLf & _
+        "                           ""LabelExtractOffice"", ""ExtractOffice"", ""SortDate"", ""SortDateTitle"", ""SortOffice"", _" & vbCrLf & _
+        "                           ""FromCalendar"", ""ToCalendar"")" & vbCrLf & _
+        "        Set element = ExtractPane.Controls(CStr(name))" & vbCrLf & _
+        "        element.Visible = isExtractAdvanced" & vbCrLf & _
+        "    Next name" & vbCrLf & _
+        "    PresetRows.Visible = (isExtractAdvanced And currentPane = ""ExtractPane"")"
+    code(2).InsertLines 2686, "    PresetRows.Move PresetRows.Left, 106, PresetRows.Width, 64" & vbCrLf & _
+        "    If isExtractAdvanced Then" & vbCrLf & _
+        "        extractAdvanced.Caption = ""細かい条件を閉じる""" & vbCrLf & _
+        "        ExtractRowsFrame.Move ExtractRowsFrame.Left, 253, ExtractRowsFrame.Width, 134" & vbCrLf & _
+        "    Else" & vbCrLf & _
+        "        extractAdvanced.Caption = ""細かい条件・保存""" & vbCrLf & _
+        "        ExtractRowsFrame.Move ExtractRowsFrame.Left, 106, ExtractRowsFrame.Width, 281" & vbCrLf & _
+        "    End If"
+    code(2).InsertLines 2694, "    LabelPresetId.Top = 133" & vbCrLf & _
+        "    LabelPresetName.Top = 133" & vbCrLf & _
+        "    PresetId.Top = 148" & vbCrLf & _
+        "    PresetName.Top = 148" & vbCrLf & _
+        "    LoadPresetButton.Top = 145" & vbCrLf & _
+        "    NewPresetButton.Top = 145" & vbCrLf & _
+        "    OverwritePresetButton.Top = 145" & vbCrLf & _
+        "    DeletePresetButton.Top = 145"
+    code(2).InsertLines 2702, "    LabelFromDate.Top = 175" & vbCrLf & _
+        "    LabelToDate.Top = 175" & vbCrLf & _
+        "    LabelElapsedDays.Top = 175" & vbCrLf & _
+        "    LabelExtractOffice.Top = 175" & vbCrLf & _
+        "    SortDateTitle.Top = 175" & vbCrLf & _
+        "    FromDate.Top = 190" & vbCrLf & _
+        "    FromCalendar.Top = 190" & vbCrLf & _
+        "    ToDate.Top = 190"
+    code(2).InsertLines 2710, "    ToCalendar.Top = 190" & vbCrLf & _
+        "    ElapsedDays.Top = 190" & vbCrLf & _
+        "    ExtractOffice.Top = 190" & vbCrLf & _
+        "    SortDate.Top = 190" & vbCrLf & _
+        "    SortOffice.Top = 190" & vbCrLf & _
+        "    extractList.Refresh" & vbCrLf & _
+        "    presetList.Refresh" & vbCrLf & _
+        "End Sub"
+    code(2).DeleteLines 2142, 5
+    code(2).InsertLines 2142, "    If pending.Count = 0 Then" & vbCrLf & _
+        "        SetStatus ""確認する番号付きの一時保存がありません。""" & vbCrLf & _
+        "        GoTo finish" & vbCrLf & _
+        "    End If"
+    code(2).DeleteLines 2140, 1
+    code(2).InsertLines 2140, "        MsgBox ""読み込めなかった一時保存があります。読み込めた提出は確認できます。"" & sourceIssues, vbExclamation, ""Controller"""
+    code(2).DeleteLines 2098, 1
+    code(2).DeleteLines 2084, 1
+    code(2).InsertLines 2084, "    answer = MsgBox(""提出元のブックをこの画面で選びますか？"" & vbCrLf & ""既に開いた提出元を確認する場合は「いいえ」。"", _"
+    code(2).InsertLines 1120, "    If plan Is Nothing Then" & vbCrLf & _
+        "        SetStatus ""週次取込をキャンセルしました。""" & vbCrLf & _
+        "        Exit Sub" & vbCrLf & _
+        "    End If"
+    code(2).InsertLines 875, "        ArrangeExtractMode" & vbCrLf & _
+        "        RefreshExtractGuide"
+    code(2).DeleteLines 847, 1
+    code(2).InsertLines 847, "                MaintainBackupsQuietly"
+    code(2).InsertLines 775, "" & vbCrLf & _
+        "Private Function WeeklyCompletionText(ByVal result As Object, ByVal hasBlocked As Boolean) As String" & vbCrLf & _
+        "    Select Case CStr(result(""State""))" & vbCrLf & _
+        "        Case ""Verified""" & vbCrLf & _
+        "            WeeklyCompletionText = ""週次取込が完了しました。""" & vbCrLf & _
+        "            If hasBlocked Or Len(WriteText(result, ""RecheckNotice"")) > 0 Then WeeklyCompletionText = ""保存できる分の週次取込が完了しました。一部は未取込です。""" & vbCrLf & _
+        "            If result.Exists(""JournalStarted"") Then" & vbCrLf & _
+        "                If Not CBool(result(""JournalCompleted"")) Then WeeklyCompletionText = ""管理簿は保存済みです。操作記録の確認が必要です。"""
+    code(2).InsertLines 783, "            End If" & vbCrLf & _
+        "        Case ""NoChanges""" & vbCrLf & _
+        "            WeeklyCompletionText = ""週次取込の確認が終わりました。追加・変更は0件です。""" & vbCrLf & _
+        "        Case ""SavedRefreshFailed""" & vbCrLf & _
+        "            WeeklyCompletionText = ""管理簿は保存済みですが、画面を更新できませんでした。""" & vbCrLf & _
+        "        Case ""PartialSuccess""" & vbCrLf & _
+        "            WeeklyCompletionText = ""週次取込は途中で止まりました。一部は保存済みです。""" & vbCrLf & _
+        "        Case Else"
+    code(2).InsertLines 791, "            WeeklyCompletionText = ""週次取込は完了していません。""" & vbCrLf & _
+        "    End Select" & vbCrLf & _
+        "End Function"
+    code(2).InsertLines 774, "    If CStr(plan(""Operation"")) = ""Weekly"" Then" & vbCrLf & _
+        "        Dim weeklyOutcome As String, weeklyDetail As String, weeklyIcon As VbMsgBoxStyle" & vbCrLf & _
+        "        weeklyOutcome = WeeklyCompletionText(result, hasBlocked)" & vbCrLf & _
+        "        weeklyIcon = vbExclamation" & vbCrLf & _
+        "        Select Case CStr(result(""State""))" & vbCrLf & _
+        "            Case ""Verified"", ""NoChanges""" & vbCrLf & _
+        "                weeklyIcon = vbInformation" & vbCrLf & _
+        "        End Select"
+    code(2).InsertLines 782, "        weeklyDetail = LedgerResultMessage(result)" & vbCrLf & _
+        "        SetStatus weeklyOutcome & "" "" & weeklyDetail" & vbCrLf & _
+        "        MsgBox weeklyOutcome & vbCrLf & vbCrLf & Left$(weeklyDetail, 650), weeklyIcon, ""週次取込""" & vbCrLf & _
+        "    End If"
+    code(2).DeleteLines 761, 1
+    code(2).InsertLines 761, "    If MsgBox(summary & ""実行可能な事案を安全管理経由で保存しますか？"", vbYesNo + vbQuestion, ""Controller"") <> vbYes Then" & vbCrLf & _
+        "        If CStr(plan(""Operation"")) = ""Weekly"" Then SetStatus ""週次取込をキャンセルしました。""" & vbCrLf & _
+        "        Exit Sub" & vbCrLf & _
+        "    End If"
+    code(2).DeleteLines 759, 1
+    code(2).InsertLines 759, "    If Not hasReady Then" & vbCrLf & _
+        "        If CStr(plan(""Operation"")) = ""Weekly"" Then" & vbCrLf & _
+        "            Dim weeklyMessage As String" & vbCrLf & _
+        "            If hasBlocked Then" & vbCrLf & _
+        "                weeklyMessage = ""取り込める事案がありませんでした。管理簿には保存していません。""" & vbCrLf & _
+        "            Else" & vbCrLf & _
+        "                weeklyMessage = ""週次取込の確認が終わりました。追加は0件です。""" & vbCrLf & _
+        "            End If"
+    code(2).InsertLines 767, "            SetStatus weeklyMessage & "" "" & summary" & vbCrLf & _
+        "            MsgBox weeklyMessage & vbCrLf & vbCrLf & Left$(summary, 650), vbInformation, ""週次取込""" & vbCrLf & _
+        "        End If" & vbCrLf & _
+        "        Exit Sub" & vbCrLf & _
+        "    End If"
+    code(2).DeleteLines 579, 18
+    code(2).InsertLines 579, "    If Not SelectRegistration(defaults) Then Exit Sub" & vbCrLf & _
+        "    If Not defaults.Exists(GetLedgerSettings()(""NumberId"")) Then Exit Sub" & vbCrLf & _
+        "    If Len(WriteText(defaults, GetLedgerSettings()(""NumberId""))) = 0 Then Exit Sub"
+    code(2).DeleteLines 576, 1
+    code(2).InsertLines 576, "    If policy(""Role"") <> ""FullTime"" Or currentPane = ""RegisterPane"" Then Exit Sub"
+    code(2).DeleteLines 566, 1
+    code(2).InsertLines 566, "    If isModal Then" & vbCrLf & _
+        "        isModal = False" & vbCrLf & _
+        "        isSwitching = True" & vbCrLf & _
+        "        ModeMenu.Caption = ""モーダルに切替""" & vbCrLf & _
+        "        Me.Hide" & vbCrLf & _
+        "    End If" & vbCrLf & _
+        "    SetStatus ""署別ファイルを開きました。この画面をクリックすれば操作を続けられます。"""
+    code(2).DeleteLines 510, 1
+    code(2).InsertLines 510, "            If Len(control.Tag) > 0 Then" & vbCrLf & _
+        "                If pane Is DetailPane And Not detailWritable Is Nothing Then" & vbCrLf & _
+        "                    If detailWritable.Exists(control.Tag) Then EntryValues.Add control.Tag, CStr(control.Value)" & vbCrLf & _
+        "                ElseIf Not control.Locked Then" & vbCrLf & _
+        "                    EntryValues.Add control.Tag, CStr(control.Value)" & vbCrLf & _
+        "                End If" & vbCrLf & _
+        "            End If"
+    code(2).DeleteLines 459, 1
+    code(2).InsertLines 459, "    If Not isDetail Then entry.ScrollHeight = visibleBottom + 6"
+    code(2).InsertLines 343, "    PrepareDetailTabs"
+    code(2).InsertLines 338, "        PrepareDetailTabs"
+    code(2).InsertLines 327, "    Set detailWritable = Nothing"
+    code(2).DeleteLines 197, 1
+    code(2).InsertLines 197, "    PresetRows.Visible = (pane = ""ExtractPane"" And isExtractAdvanced)"
+    code(2).DeleteLines 102, 2
+    code(2).InsertLines 102, "    SearchText.Width = 105" & vbCrLf & _
+        "    SearchText.MaxLength = 0" & vbCrLf & _
+        "    SearchText.IMEMode = fmIMEModeHiragana" & vbCrLf & _
+        "    SearchButton.Move SearchText.Left + SearchText.Width + 12, SearchButton.Top" & vbCrLf & _
+        "    SearchPending.Move 443, rowTop + 1"
+    code(2).InsertLines 75, "    SetupDetailLayout" & vbCrLf & _
+        "    SetupExtractGuide" & vbCrLf & _
+        "    RegisterMenu.Caption = ""一時保存の確認""" & vbCrLf & _
+        "    RegisterMenu.Visible = (policy(""Role"") = ""FullTime"")" & vbCrLf & _
+        "    RegisterMenu.TabStop = RegisterMenu.Visible" & vbCrLf & _
+        "    RegisterMenu.Enabled = RegisterMenu.Visible" & vbCrLf & _
+        "    If Not RegisterMenu.Visible Then" & vbCrLf & _
+        "        ReloadMenu.Top = RegisterMenu.Top"
+    code(2).InsertLines 83, "        WeeklyMenu.Top = ReloadMenu.Top + 36" & vbCrLf & _
+        "        RecoveryMenu.Top = WeeklyMenu.Top + 36" & vbCrLf & _
+        "        ModeMenu.Top = RecoveryMenu.Top + 36" & vbCrLf & _
+        "    End If"
+    code(2).DeleteLines 63, 1
+    code(2).InsertLines 63, "    LoadLedgersQuietly"
+    code(2).InsertLines 31, "Private quietProgress As MSForms.Frame" & vbCrLf & _
+        "Private quietTrack As MSForms.Label, quietFill As MSForms.Label, quietText As MSForms.Label" & vbCrLf & _
+        "Private WithEvents detailWorkTab As MSForms.CommandButton, detailBasicTab As MSForms.CommandButton" & vbCrLf & _
+        "Private WithEvents detailEditBasic As MSForms.CommandButton, detailBackSearch As MSForms.CommandButton" & vbCrLf & _
+        "Private WithEvents detailPageBack As MSForms.CommandButton, detailPageNext As MSForms.CommandButton" & vbCrLf & _
+        "Private detailPagesLabel As MSForms.Label" & vbCrLf & _
+        "Private detailIdentity As Collection, detailWorkFields As Collection, detailBasicFields As Collection" & vbCrLf & _
+        "Private detailWritable As Object"
+    code(2).InsertLines 39, "Private detailEditable As Boolean, detailBasicSelected As Boolean, detailBasicUnlocked As Boolean" & vbCrLf & _
+        "Private detailPageNumber As Long, detailPageMax As Long, detailMemoIndex As Long" & vbCrLf & _
+        "Private WithEvents extractQuick As MSForms.ComboBox" & vbCrLf & _
+        "Private extractGuide As MSForms.Label, extractQuickLabel As MSForms.Label" & vbCrLf & _
+        "Private WithEvents extractAdvanced As MSForms.CommandButton" & vbCrLf & _
+        "Private isExtractAdvanced As Boolean" & vbCrLf & _
+        "Private WithEvents detailDate1 As MSForms.CommandButton" & vbCrLf & _
+        "Private WithEvents detailDate2 As MSForms.CommandButton"
+    code(2).InsertLines 47, "Private WithEvents detailDate3 As MSForms.CommandButton" & vbCrLf & _
+        "Private WithEvents detailDate4 As MSForms.CommandButton" & vbCrLf & _
+        "Private WithEvents detailDate5 As MSForms.CommandButton" & vbCrLf & _
+        "Private WithEvents detailDate6 As MSForms.CommandButton" & vbCrLf & _
+        "Private WithEvents detailDate7 As MSForms.CommandButton" & vbCrLf & _
+        "Private WithEvents detailDate8 As MSForms.CommandButton"
+    written = 4
+    code(3).DeleteLines 811, 1
+    code(3).InsertLines 811, "        Set latest = PlanLedgerWeekly(policy, WriteText(plan, ""WeeklySourcePath""), WriteText(plan, ""WeeklySourceSheet""))"
+    written = 5
+    code(4).DeleteLines 50, 1
+    code(4).InsertLines 50, "        Set book = OpenLedgerFile(address)"
+    code(4).DeleteLines 39, 1
+    code(4).InsertLines 39, "    targetId = CStr(detail(""Identifier""))" & vbCrLf & _
+        "    Set address = settings(""Address"")(targetId)" & vbCrLf & _
+        "    If LCase$(WriteText(address, ""ファイルの役割"")) <> ""branch"" Then" & vbCrLf & _
+        "        officeHeading = FieldHeader(settings(""Fields""), ""OfficeName"")" & vbCrLf & _
+        "        targetId = LedgerBranchIdentifier(settings(""Address""), WriteText(detail(""Fields""), officeHeading))" & vbCrLf & _
+        "        Set address = settings(""Address"")(targetId)" & vbCrLf & _
+        "    End If"
+    code(4).InsertLines 36, "    Dim targetId As String, officeHeading As String"
+    written = 6
+    code(5).InsertLines 411, "                completed = completed + 1" & vbCrLf & _
+        "                If Not progressView Is Nothing Then progressView.UpdateQuietProgress ""管理簿を読み込み中"", completed, total"
+    code(5).InsertLines 405, "                If Not progressView Is Nothing Then progressView.UpdateQuietProgress ""管理簿を読み込み中"", completed, total"
+    code(5).InsertLines 401, "    Dim total As Long, completed As Long" & vbCrLf & _
+        "    If Not progressView Is Nothing Then" & vbCrLf & _
+        "        For Each ledgerId In addresses.Keys" & vbCrLf & _
+        "            If IsLedgerAddress(addresses(ledgerId)) Then" & vbCrLf & _
+        "                If Len(identifier) = 0 Or StrComp(ledgerId, identifier, vbTextCompare) = 0 Then total = total + 1" & vbCrLf & _
+        "            End If" & vbCrLf & _
+        "        Next ledgerId" & vbCrLf & _
+        "    End If"
+    code(5).DeleteLines 359, 1
+    code(5).InsertLines 359, "Public Sub ReloadLedgers(ByVal settingsBook As Workbook, Optional ByVal identifier As String = """", _" & vbCrLf & _
+        "                         Optional ByVal progressView As LedgerMain = Nothing)"
+    written = 7
+    code(6).InsertLines 512, "        If Not progressView Is Nothing Then progressView.UpdateQuietProgress ""バックアップを保存中"""
+    code(6).InsertLines 488, "            If Not progressView Is Nothing Then progressView.UpdateQuietProgress ""バックアップを確認中"", completed, total" & vbCrLf & _
+        "            completed = completed + 1"
+    code(6).InsertLines 485, "    Dim total As Long, completed As Long" & vbCrLf & _
+        "    If Not progressView Is Nothing Then" & vbCrLf & _
+        "        For Each id In addresses.Keys" & vbCrLf & _
+        "            If LCase$(WriteText(addresses(id), ""ファイルの役割"")) <> ""source"" Then total = total + 1" & vbCrLf & _
+        "        Next id" & vbCrLf & _
+        "    End If"
+    code(6).DeleteLines 464, 1
+    code(6).InsertLines 464, "Public Function MaintainBackupSet(ByVal policy As Object, Optional ByVal progressView As LedgerMain = Nothing) As String"
+    code(6).DeleteLines 460, 1
+    code(6).InsertLines 460, "    reason = MaintainBackupSet(policy, progressView)"
+    code(6).DeleteLines 458, 1
+    code(6).InsertLines 458, "Public Sub MaintainDailyBackups(ByVal policy As Object, Optional ByVal progressView As LedgerMain = Nothing)"
+    code(0).InsertLines 936, "    If StrComp(WriteText(field, ""項目識別名""), ""CombinedCaseNumber"", vbTextCompare) = 0 Then" & vbCrLf & _
+        "        NormalizedWriteValue = value" & vbCrLf & _
+        "        Exit Function" & vbCrLf & _
+        "    End If"
+    code(2).InsertLines 2605, "    If Len(WriteText(options, ""ExtractDateField"")) > 0 Then" & vbCrLf & _
+        "        extractQuick.listIndex = 0" & vbCrLf & _
+        "    Else" & vbCrLf & _
+        "        extractQuick.listIndex = 2" & vbCrLf & _
+        "    End If"
+    code(2).InsertLines 926, "        ReleaseLedgerOriginal"
+    code(2).DeleteLines 388, 1
+    code(2).DeleteLines 361, 1
+    code(2).InsertLines 361, "Private Sub OpenDetail(ByVal selected As Object)"
+    code(2).DeleteLines 355, 1
+    code(2).InsertLines 355, "    OpenDetail LedgerDetail(extractPage, extractList.listIndex)"
+    code(2).DeleteLines 346, 1
+    code(2).InsertLines 346, "    If CanLeave(False, True) Then OpenDetail LedgerDetail(relatedPage, relatedList.listIndex)"
+    code(2).DeleteLines 337, 1
+    code(2).InsertLines 337, "    OpenDetail LedgerDetail(searchPage, searchList.listIndex)"
+    code(3).DeleteLines 457, 3
+    code(3).InsertLines 457, "        If verifyBeforeSave Then" & vbCrLf & _
+        "            actual = ReadRange(range)" & vbCrLf & _
+        "            If Not SafetyMatrixMatches(expected, actual) Then" & vbCrLf & _
+        "                Err.Raise COMMIT_ERROR, ""SaveTarget"", ""Value mismatch immediately after writing.""" & vbCrLf & _
+        "            End If"
+    code(3).DeleteLines 430, 1
+    code(3).InsertLines 430, "Private Sub SaveTarget(ByVal plan As Object, ByVal target As Object, ByVal verifyBeforeSave As Boolean)"
+    code(3).InsertLines 314, "    ReleaseLedgerOriginal"
+    code(3).DeleteLines 191, 1
+    code(3).InsertLines 191, "    ElseIf Len(WriteText(result, ""SafetyJournal"")) > 0 And HasPendingWrites(targets) Then"
+    code(3).DeleteLines 174, 1
+    code(3).InsertLines 174, "            If Len(journalError) > 0 And isProtected Then Exit For"
+    code(3).DeleteLines 171, 2
+    code(3).InsertLines 171, "                    If Len(result(""Reason"")) = 0 Then result(""Reason"") = target(""Reason"")" & vbCrLf & _
+        "                    If isProtected Then Exit For"
+    code(3).DeleteLines 168, 2
+    code(3).InsertLines 168, "                    If Len(result(""Reason"")) = 0 Then result(""Reason"") = target(""Reason"")" & vbCrLf & _
+        "                    If isProtected Then Exit For"
+    code(3).DeleteLines 154, 9
+    code(3).InsertLines 154, "            If Len(journalError) > 0 Then result(""SafetyJournal"") = journalError"
+    code(3).DeleteLines 152, 1
+    code(3).InsertLines 152, "            If Not isProtected Then" & vbCrLf & _
+        "                If Not (target Is masterTarget) And masterTarget(""HasWrites"") Then" & vbCrLf & _
+        "                    If masterTarget(""State"") <> ""Verified"" Then" & vbCrLf & _
+        "                        target(""State"") = ""PreflightFailed""" & vbCrLf & _
+        "                        target(""Reason"") = ""全体管理簿の保存を確認できないため、この署には書き込みません。""" & vbCrLf & _
+        "                        GoTo RecordTargetState"
+    code(3).InsertLines 158, "                    End If" & vbCrLf & _
+        "                End If" & vbCrLf & _
+        "            Else" & vbCrLf & _
+        "                target(""State"") = ""WriteStarted""" & vbCrLf & _
+        "                journalError = CheckpointSafetyTarget(safety, target)" & vbCrLf & _
+        "                If Len(journalError) > 0 Then"
+    code(3).InsertLines 164, "                    result(""SafetyJournal"") = journalError" & vbCrLf & _
+        "                    result(""Reason"") = journalError" & vbCrLf & _
+        "                    Exit For" & vbCrLf & _
+        "                End If" & vbCrLf & _
+        "                AssertWriteOwner safety" & vbCrLf & _
+        "            End If"
+    code(3).InsertLines 170, "            SaveTarget plan, target, isProtected" & vbCrLf & _
+        "RecordTargetState:"
+    code(3).InsertLines 149, "    If Not isProtected Then Set masterTarget = targets(plan(""Master""))"
+    code(3).DeleteLines 101, 1
+    code(3).InsertLines 101, "    If isProtected And Not plan.Exists(""RecoveryOf"") Then"
+    code(3).InsertLines 82, "    isProtected = hasRestore Or plan.Exists(""RecoveryOf"")"
+    code(3).DeleteLines 58, 1
+    code(3).InsertLines 58, "    Dim hasRestore As Boolean, isProtected As Boolean, masterTarget As Object"
+    code(3).DeleteLines 34, 1
+    code(3).InsertLines 34, "    If ownsGate Or plan.Exists(""RecoveryOf"") Or result.Exists(""JournalStarted"") Then FinalizeSafetyOperation safety, plan, result"
+    code(4).InsertLines 71, "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Public Sub ReleaseLedgerOriginal()" & vbCrLf & _
+        "    Dim opened As Workbook" & vbCrLf & _
+        "    If originalView Is Nothing Then Exit Sub" & vbCrLf & _
+        "    For Each opened In Application.Workbooks"
+    code(4).InsertLines 77, "        If opened Is originalView Then" & vbCrLf & _
+        "            If opened.ReadOnly And opened.saved Then CloseFile opened" & vbCrLf & _
+        "            Exit For" & vbCrLf & _
+        "        End If" & vbCrLf & _
+        "    Next opened" & vbCrLf & _
+        "    Set originalView = Nothing"
+    code(4).InsertLines 66, "    If ownsBook Then Set originalView = book"
+    code(4).InsertLines 39, "    ReleaseLedgerOriginal"
+    code(4).InsertLines 4, "Private originalView As Workbook"
+    code(5).InsertLines 370, "    ReleaseLedgerOriginal"
+    code(5).DeleteLines 260, 1
+    For i = 0 To 6
+        If WeeklyCodeMark(code(i).Lines(1, code(i).CountOfLines)) <> targets(i) Then Err.Raise 5, , "適用後の照合に失敗しました。 " & names(i)
+    Next i
+    ThisWorkbook.Save
+    Application.EnableEvents = eventsEnabled
+    MsgBox "コントローラの改良版を適用しました。訂正用モジュールを削除して保存し、開き直してください。", vbInformation, "Controller"
+    Exit Sub
+Failed:
+    message = Err.Description
+    If written = 0 Then
+        MsgBox message, vbExclamation, "Controller"
+        Exit Sub
+    End If
+    On Error Resume Next
+    For i = written - 1 To 0 Step -1
+        Err.Clear
+        If code(i).CountOfLines > 0 Then code(i).DeleteLines 1, code(i).CountOfLines
+        If Err.Number <> 0 Then restoreFailed = True
+        Err.Clear
+        code(i).AddFromString old(i)
+        If Err.Number <> 0 Then restoreFailed = True
+        Err.Clear
+        If WeeklyCodeMark(code(i).Lines(1, code(i).CountOfLines)) <> fingerprints(i) Or Err.Number <> 0 Then restoreFailed = True
+    Next i
+    Application.EnableEvents = eventsEnabled
+    On Error GoTo 0
+    If restoreFailed Then message = message & vbCrLf & "元に戻せなかったため、保存せずに閉じてください。"
+    MsgBox message, vbExclamation, "Controller"
+End Sub
+
+Private Function WeeklyCodeMark(ByVal value As String) As Double
+    Dim hash As Double, i As Long, character As String, quoted As Boolean, unit As Long
+    value = Replace(value, vbCr, "")
+    Do While Right$(value, 1) = vbLf
+        value = Left$(value, Len(value) - 1)
+    Loop
+    For i = 1 To Len(value)
+        character = Mid$(value, i, 1)
+        If character = """" Then quoted = Not quoted
+        If Not quoted And character >= "A" And character <= "Z" Then character = LCase$(character)
+        unit = AscW(character)
+        If unit < 0 Then unit = unit + 65536
+        hash = hash * 131# + unit
+        hash = hash - Int(hash / 2147483647#) * 2147483647#
+    Next i
+    WeeklyCodeMark = hash
+End Function
