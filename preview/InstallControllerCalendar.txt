@@ -1,0 +1,621 @@
+Option Explicit
+
+Public Sub InstallLedgerCalendar()
+    On Error GoTo Failed
+    If BuildLedgerCalendar() Then
+        ThisWorkbook.Save
+        MsgBox "Controllerにカレンダーを導入しました。追加した導入用モジュールを削除し、保存して開き直してください。", vbInformation
+    End If
+    Exit Sub
+Failed:
+    MsgBox Err.Description, vbExclamation
+End Sub
+
+Public Function BuildLedgerCalendar() As Boolean
+    Dim project As Object, page As Object, codePart As Object, component As Object
+    Dim operationSheet As Worksheet, row As Long, lastRow As Long
+    Dim createdForm As Boolean, createdModule As Boolean, reason As String
+    On Error GoTo Failed
+    Set project = ThisWorkbook.VBProject
+    If InStr(1, project.VBComponents("LedgerMain").CodeModule.Lines(1, project.VBComponents("LedgerMain").CodeModule.CountOfLines), "ApplyLedgerCalendarSerial", vbTextCompare) = 0 Then Err.Raise 5, , "日付ボタン付きのController改良版が必要です。"
+    Set operationSheet = ThisWorkbook.Worksheets("Operations")
+    For Each component In project.VBComponents
+        If component.Name = "LedgerCalendarPicker" Or component.Name = "LedgerCalendarBridge" Then
+            Err.Raise 5, , "カレンダー部品は既にあります。"
+        End If
+    Next component
+    Set page = project.VBComponents.Add(3)
+    createdForm = True
+    page.Name = "LedgerCalendarPicker"
+    page.Properties("Caption").Value = "日付選択"
+    page.Properties("Width").Value = 292
+    page.Properties("Height").Value = 362
+    page.Properties("BackColor").Value = RGB(244, 243, 247)
+    page.Properties("StartUpPosition").Value = 1
+    CreateCalendarControls page.Designer
+    If page.CodeModule.CountOfLines > 0 Then page.CodeModule.DeleteLines 1, page.CodeModule.CountOfLines
+    page.CodeModule.AddFromString CalendarFormSource()
+    Set codePart = project.VBComponents.Add(1)
+    createdModule = True
+    codePart.Name = "LedgerCalendarBridge"
+    If codePart.CodeModule.CountOfLines > 0 Then codePart.CodeModule.DeleteLines 1, codePart.CodeModule.CountOfLines
+    codePart.CodeModule.AddFromString CalendarBridgeSource()
+    For Each operationSheet In ThisWorkbook.Worksheets
+        If operationSheet.Name = "Operations" Then
+            lastRow = operationSheet.Cells(operationSheet.Rows.Count, 1).End(xlUp).Row
+            For row = 2 To lastRow
+                If StrComp(Trim$(CStr(operationSheet.Cells(row, 1).Value)), "カレンダーマクロ", vbTextCompare) = 0 Then Exit For
+            Next row
+            operationSheet.Cells(row, 1).Value = "カレンダーマクロ"
+            operationSheet.Cells(row, 2).Value = "LedgerCalendarSelect"
+            Exit For
+        End If
+    Next operationSheet
+    BuildLedgerCalendar = True
+    Exit Function
+Failed:
+    reason = Err.Description
+    On Error Resume Next
+    If createdModule Then project.VBComponents.Remove codePart
+    If createdForm Then project.VBComponents.Remove page
+    On Error GoTo 0
+    Err.Raise 5, "InstallLedgerCalendar", reason
+End Function
+
+Private Sub CreateCalendarControls(ByVal designer As Object)
+    Dim index As Long, column As Long, row As Long
+    Dim weekdays As Variant, control As Object
+    ' 7 equal columns, 36-point pitch; all interactive labels are borderless.
+    AddCalendarControl designer, Array("HeaderBand", "", 0, 0, 292, 48)
+    designer.Controls("HeaderBand").BackColor = RGB(19, 43, 66)
+    AddCalendarControl designer, Array("MonthTitle", "", 67, 4, 152, 23)
+    With designer.Controls("MonthTitle")
+        .Font.Size = 15
+        .Font.Bold = True
+        .BackColor = RGB(19, 43, 66)
+        .ForeColor = RGB(255, 255, 255)
+    End With
+    AddCalendarControl designer, Array("EraTitle", "", 62, 26, 162, 15)
+    With designer.Controls("EraTitle")
+        .BackColor = RGB(19, 43, 66)
+        .ForeColor = RGB(204, 219, 234)
+        .Font.Size = 10
+    End With
+    AddCalendarControl designer, Array("PrevYear", "≪", 16, 15, 24, 20)
+    AddCalendarControl designer, Array("PrevMonth", "＜", 43, 15, 24, 20)
+    AddCalendarControl designer, Array("NextMonth", "＞", 219, 15, 24, 20)
+    AddCalendarControl designer, Array("NextYear", "≫", 246, 15, 24, 20)
+    For Each control In designer.Controls
+        If control.Name = "PrevYear" Or control.Name = "PrevMonth" Or control.Name = "NextMonth" Or control.Name = "NextYear" Then
+            control.BackColor = RGB(19, 43, 66)
+            control.ForeColor = RGB(255, 255, 255)
+            control.Font.Bold = True
+            control.Font.Size = 13
+        End If
+    Next control
+    designer.Controls("PrevYear").ControlTipText = "前年"
+    designer.Controls("PrevMonth").ControlTipText = "前月"
+    designer.Controls("NextMonth").ControlTipText = "翌月"
+    designer.Controls("NextYear").ControlTipText = "翌年"
+    AddCalendarControl designer, Array("WeekBand", "", 14, 59, 258, 23)
+    designer.Controls("WeekBand").BackColor = RGB(232, 233, 239)
+    weekdays = Array("日", "月", "火", "水", "木", "金", "土")
+    For column = 0 To 6
+        AddCalendarControl designer, Array("Week" & CStr(column), CStr(weekdays(column)), 17 + column * 37, 63, 30, 15)
+        Set control = designer.Controls("Week" & CStr(column))
+        control.BackColor = RGB(232, 233, 239)
+        control.Font.Bold = True
+        control.Font.Size = 10
+        control.ForeColor = RGB(88, 100, 114)
+        If column = 0 Then control.ForeColor = RGB(185, 42, 54)
+        If column = 6 Then control.ForeColor = RGB(33, 94, 170)
+    Next column
+    AddCalendarControl designer, Array("GridBand", "", 14, 85, 258, 184)
+    designer.Controls("GridBand").BackColor = RGB(255, 255, 255)
+    For index = 1 To 42
+        column = (index - 1) Mod 7
+        row = (index - 1) \ 7
+        AddCalendarControl designer, Array("Day" & Format$(index, "00"), "", 17 + column * 37, 89 + row * 30, 30, 23)
+        designer.Controls("Day" & Format$(index, "00")).Font.Size = 14
+    Next index
+    AddCalendarControl designer, Array("Hint", "日付をダブルクリックして確定", 14, 272, 258, 18)
+    designer.Controls("Hint").ForeColor = RGB(88, 100, 114)
+    designer.Controls("Hint").Font.Size = 10
+    designer.Controls("Hint").BackColor = RGB(244, 243, 247)
+    AddCalendarControl designer, Array("Divider", "", 14, 292, 258, 1)
+    designer.Controls("Divider").BackColor = RGB(221, 222, 228)
+    AddCalendarControl designer, Array("TodayButton", "今日に移動", 14, 320, 112, 22)
+    With designer.Controls("TodayButton")
+        .BackColor = RGB(244, 243, 247)
+        .ForeColor = RGB(33, 94, 170)
+        .TextAlign = 1
+        .Font.Size = 12
+        .ControlTipText = "今日に移動（ダブルクリックで確定）"
+    End With
+    Set control = designer.Controls.Add("Forms.CommandButton.1", "CancelButton", True)
+    With control
+        .Caption = "キャンセル"
+        .Left = 192
+        .Top = 316
+        .Width = 80
+        .Height = 28
+        .Font.Name = "Yu Gothic UI"
+        .Font.Size = 11
+        .BackColor = RGB(244, 243, 247)
+        .ForeColor = RGB(19, 43, 66)
+        .Cancel = True
+    End With
+End Sub
+
+Private Sub AddCalendarControl(ByVal designer As Object, ByVal spec As Variant)
+    Dim control As Object
+    Set control = designer.Controls.Add("Forms.Label.1", CStr(spec(0)), True)
+    control.Caption = CStr(spec(1))
+    control.Left = spec(2)
+    control.Top = spec(3)
+    control.Width = spec(4)
+    control.Height = spec(5)
+    control.BackStyle = 1
+    control.BackColor = RGB(255, 255, 255)
+    control.ForeColor = RGB(19, 43, 66)
+    control.TextAlign = 2
+    control.Font.Name = "Yu Gothic UI"
+    control.Font.Size = 11
+End Sub
+
+
+
+
+Private Function CalendarFormSource() As String
+    Dim s As String
+    s = s & "Option Explicit" & vbCrLf
+    s = s & "Private mMonth As Date" & vbCrLf
+    s = s & "Private mInitial As Date" & vbCrLf
+    s = s & "Private mSerial As Variant" & vbCrLf
+    s = s & "" & vbCrLf
+    s = s & "Public Sub Prepare(ByVal initialDate As Date)" & vbCrLf
+    s = s & "    mInitial = DateValue(initialDate)" & vbCrLf
+    s = s & "    mMonth = DateSerial(Year(mInitial), Month(mInitial), 1)" & vbCrLf
+    s = s & "    mSerial = Empty" & vbCrLf
+    s = s & "    RenderMonth" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "" & vbCrLf
+    s = s & "Public Property Get SelectedSerial() As Variant" & vbCrLf
+    s = s & "    SelectedSerial = mSerial" & vbCrLf
+    s = s & "End Property" & vbCrLf
+    s = s & "" & vbCrLf
+    s = s & "Private Sub RenderMonth()" & vbCrLf
+    s = s & "    Dim index As Long, dayNumber As Long, firstSlot As Long" & vbCrLf
+    s = s & "    Dim daysInMonth As Long, button As MSForms.Label, value As Date" & vbCrLf
+    s = s & "    MonthTitle.Caption = Format$(mMonth, ""yyyy年 m月"")" & vbCrLf
+    s = s & "    firstSlot = Weekday(mMonth, vbSunday)" & vbCrLf
+    s = s & "    If Year(mMonth) = 9999 And Month(mMonth) = 12 Then" & vbCrLf
+    s = s & "        daysInMonth = 31" & vbCrLf
+    s = s & "    Else" & vbCrLf
+    s = s & "        daysInMonth = Day(DateAdd(""d"", -1, DateAdd(""m"", 1, mMonth)))" & vbCrLf
+    s = s & "    End If" & vbCrLf
+    s = s & "    EraTitle.Caption = JapaneseMonthEra(mMonth, daysInMonth)" & vbCrLf
+    s = s & "    For index = 1 To 42" & vbCrLf
+    s = s & "        Set button = Me.Controls(""Day"" & Format$(index, ""00""))" & vbCrLf
+    s = s & "        dayNumber = index - firstSlot + 1" & vbCrLf
+    s = s & "        button.Visible = (dayNumber >= 1 And dayNumber <= daysInMonth)" & vbCrLf
+    s = s & "        button.Caption = vbNullString" & vbCrLf
+    s = s & "        button.Tag = vbNullString" & vbCrLf
+    s = s & "        If button.Visible Then" & vbCrLf
+    s = s & "            value = DateSerial(Year(mMonth), Month(mMonth), dayNumber)" & vbCrLf
+    s = s & "            button.Caption = CStr(dayNumber)" & vbCrLf
+    s = s & "            button.Tag = CStr(CLng(value))" & vbCrLf
+    s = s & "            button.Font.Bold = (value = Date Or value = mInitial)" & vbCrLf
+    s = s & "            button.BackColor = RGB(255, 255, 255)" & vbCrLf
+    s = s & "            button.BorderStyle = 0" & vbCrLf
+    s = s & "            button.BorderColor = RGB(115, 145, 177)" & vbCrLf
+    s = s & "            button.ForeColor = RGB(19, 43, 66)" & vbCrLf
+    s = s & "            button.ControlTipText = Format$(value, ""yyyy/mm/dd"")" & vbCrLf
+    s = s & "            If Weekday(value, vbSunday) = vbSunday Then button.ForeColor = RGB(185, 42, 54)" & vbCrLf
+    s = s & "            If Weekday(value, vbSunday) = vbSaturday Then button.ForeColor = RGB(33, 94, 170)" & vbCrLf
+    s = s & "            If value = Date Then" & vbCrLf
+    s = s & "                button.BorderStyle = 1" & vbCrLf
+    s = s & "                button.Font.Bold = True" & vbCrLf
+    s = s & "            End If" & vbCrLf
+    s = s & "            If value = mInitial Then" & vbCrLf
+    s = s & "                button.BackColor = RGB(221, 233, 246)" & vbCrLf
+    s = s & "                button.Font.Bold = True" & vbCrLf
+    s = s & "            End If" & vbCrLf
+    s = s & "        End If" & vbCrLf
+    s = s & "    Next index" & vbCrLf
+    s = s & "    FitCalendarHeight (firstSlot + daysInMonth + 5) \ 7" & vbCrLf
+    s = s & "    PrevYear.Enabled = (Year(mMonth) > 1900)" & vbCrLf
+    s = s & "    NextYear.Enabled = (Year(mMonth) < 9999)" & vbCrLf
+    s = s & "    PrevMonth.Enabled = (mMonth > DateSerial(1900, 1, 1))" & vbCrLf
+    s = s & "    NextMonth.Enabled = (mMonth < DateSerial(9999, 12, 1))" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "" & vbCrLf
+    s = s & "Private Sub FitCalendarHeight(ByVal weekCount As Long)" & vbCrLf
+    s = s & "    Dim gridBottom As Single, desiredHeight As Single" & vbCrLf
+    s = s & "    GridBand.Height = weekCount * 30 + 4" & vbCrLf
+    s = s & "    gridBottom = GridBand.Top + GridBand.Height" & vbCrLf
+    s = s & "    Hint.Top = gridBottom + 5" & vbCrLf
+    s = s & "    Divider.Top = gridBottom + 25" & vbCrLf
+    s = s & "    CancelButton.Top = gridBottom + 33" & vbCrLf
+    s = s & "    TodayButton.Top = CancelButton.Top + 4" & vbCrLf
+    s = s & "    desiredHeight = CancelButton.Top + CancelButton.Height + 11 + (Me.Height - Me.InsideHeight)" & vbCrLf
+    s = s & "    If Abs(Me.Height - desiredHeight) > 0.5 Then Me.Height = desiredHeight" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Function JapaneseMonthEra(ByVal monthStart As Date, ByVal daysInMonth As Long) As String" & vbCrLf
+    s = s & "    Dim firstEra As String, lastEra As String" & vbCrLf
+    s = s & "    firstEra = JapaneseEraYear(monthStart)" & vbCrLf
+    s = s & "    lastEra = JapaneseEraYear(DateSerial(Year(monthStart), Month(monthStart), daysInMonth))" & vbCrLf
+    s = s & "    JapaneseMonthEra = firstEra" & vbCrLf
+    s = s & "    If firstEra <> lastEra Then JapaneseMonthEra = firstEra & "" / "" & lastEra" & vbCrLf
+    s = s & "End Function" & vbCrLf
+    s = s & "" & vbCrLf
+    s = s & "Private Function JapaneseEraYear(ByVal value As Date) As String" & vbCrLf
+    s = s & "    Dim name As String, eraYear As Long" & vbCrLf
+    s = s & "    Select Case value" & vbCrLf
+    s = s & "        Case Is >= DateSerial(2019, 5, 1): name = ""令和"": eraYear = Year(value) - 2018" & vbCrLf
+    s = s & "        Case Is >= DateSerial(1989, 1, 8): name = ""平成"": eraYear = Year(value) - 1988" & vbCrLf
+    s = s & "        Case Is >= DateSerial(1926, 12, 25): name = ""昭和"": eraYear = Year(value) - 1925" & vbCrLf
+    s = s & "        Case Is >= DateSerial(1912, 7, 30): name = ""大正"": eraYear = Year(value) - 1911" & vbCrLf
+    s = s & "        Case Else: name = ""明治"": eraYear = Year(value) - 1867" & vbCrLf
+    s = s & "    End Select" & vbCrLf
+    s = s & "    If eraYear = 1 Then JapaneseEraYear = name & ""元年"" Else JapaneseEraYear = name & CStr(eraYear) & ""年""" & vbCrLf
+    s = s & "End Function" & vbCrLf
+    s = s & "" & vbCrLf
+    s = s & "Private Sub ShiftMonth(ByVal months As Long)" & vbCrLf
+    s = s & "    mMonth = DateAdd(""m"", months, mMonth)" & vbCrLf
+    s = s & "    RenderMonth" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "" & vbCrLf
+    s = s & "Private Sub PrevYear_Click()" & vbCrLf
+    s = s & "    ShiftMonth -12" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub PrevMonth_Click()" & vbCrLf
+    s = s & "    ShiftMonth -1" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub NextMonth_Click()" & vbCrLf
+    s = s & "    ShiftMonth 1" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub NextYear_Click()" & vbCrLf
+    s = s & "    ShiftMonth 12" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub TodayButton_Click()" & vbCrLf
+    s = s & "    mInitial = Date" & vbCrLf
+    s = s & "    mMonth = DateSerial(Year(Date), Month(Date), 1)" & vbCrLf
+    s = s & "    RenderMonth" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub TodayButton_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    AcceptDate Date" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub CancelButton_Click()" & vbCrLf
+    s = s & "    mSerial = Empty" & vbCrLf
+    s = s & "    Me.Hide" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)" & vbCrLf
+    s = s & "    If CloseMode = vbFormControlMenu Then" & vbCrLf
+    s = s & "        Cancel = True" & vbCrLf
+    s = s & "        CancelButton_Click" & vbCrLf
+    s = s & "    End If" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub AcceptDate(ByVal value As Date)" & vbCrLf
+    s = s & "    mSerial = CDbl(value)" & vbCrLf
+    s = s & "    If value < DateSerial(1900, 3, 1) Then mSerial = mSerial - 1" & vbCrLf
+    s = s & "    Me.Hide" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub ChooseDay(ByVal index As Long, ByVal isConfirmed As Boolean)" & vbCrLf
+    s = s & "    Dim button As MSForms.Label" & vbCrLf
+    s = s & "    Set button = Me.Controls(""Day"" & Format$(index, ""00""))" & vbCrLf
+    s = s & "    If Len(button.Tag) = 0 Then Exit Sub" & vbCrLf
+    s = s & "    If isConfirmed Then" & vbCrLf
+    s = s & "        AcceptDate CDate(CLng(button.Tag))" & vbCrLf
+    s = s & "    Else" & vbCrLf
+    s = s & "        mInitial = CDate(CLng(button.Tag))" & vbCrLf
+    s = s & "        RenderMonth" & vbCrLf
+    s = s & "    End If" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "" & vbCrLf
+    s = s & "Private Sub Day01_Click()" & vbCrLf
+    s = s & "    ChooseDay 1, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day01_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 1, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day02_Click()" & vbCrLf
+    s = s & "    ChooseDay 2, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day02_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 2, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day03_Click()" & vbCrLf
+    s = s & "    ChooseDay 3, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day03_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 3, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day04_Click()" & vbCrLf
+    s = s & "    ChooseDay 4, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day04_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 4, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day05_Click()" & vbCrLf
+    s = s & "    ChooseDay 5, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day05_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 5, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day06_Click()" & vbCrLf
+    s = s & "    ChooseDay 6, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day06_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 6, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day07_Click()" & vbCrLf
+    s = s & "    ChooseDay 7, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day07_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 7, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day08_Click()" & vbCrLf
+    s = s & "    ChooseDay 8, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day08_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 8, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day09_Click()" & vbCrLf
+    s = s & "    ChooseDay 9, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day09_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 9, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day10_Click()" & vbCrLf
+    s = s & "    ChooseDay 10, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day10_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 10, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day11_Click()" & vbCrLf
+    s = s & "    ChooseDay 11, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day11_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 11, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day12_Click()" & vbCrLf
+    s = s & "    ChooseDay 12, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day12_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 12, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day13_Click()" & vbCrLf
+    s = s & "    ChooseDay 13, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day13_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 13, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day14_Click()" & vbCrLf
+    s = s & "    ChooseDay 14, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day14_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 14, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day15_Click()" & vbCrLf
+    s = s & "    ChooseDay 15, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day15_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 15, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day16_Click()" & vbCrLf
+    s = s & "    ChooseDay 16, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day16_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 16, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day17_Click()" & vbCrLf
+    s = s & "    ChooseDay 17, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day17_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 17, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day18_Click()" & vbCrLf
+    s = s & "    ChooseDay 18, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day18_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 18, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day19_Click()" & vbCrLf
+    s = s & "    ChooseDay 19, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day19_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 19, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day20_Click()" & vbCrLf
+    s = s & "    ChooseDay 20, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day20_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 20, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day21_Click()" & vbCrLf
+    s = s & "    ChooseDay 21, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day21_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 21, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day22_Click()" & vbCrLf
+    s = s & "    ChooseDay 22, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day22_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 22, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day23_Click()" & vbCrLf
+    s = s & "    ChooseDay 23, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day23_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 23, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day24_Click()" & vbCrLf
+    s = s & "    ChooseDay 24, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day24_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 24, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day25_Click()" & vbCrLf
+    s = s & "    ChooseDay 25, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day25_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 25, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day26_Click()" & vbCrLf
+    s = s & "    ChooseDay 26, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day26_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 26, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day27_Click()" & vbCrLf
+    s = s & "    ChooseDay 27, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day27_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 27, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day28_Click()" & vbCrLf
+    s = s & "    ChooseDay 28, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day28_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 28, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day29_Click()" & vbCrLf
+    s = s & "    ChooseDay 29, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day29_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 29, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day30_Click()" & vbCrLf
+    s = s & "    ChooseDay 30, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day30_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 30, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day31_Click()" & vbCrLf
+    s = s & "    ChooseDay 31, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day31_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 31, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day32_Click()" & vbCrLf
+    s = s & "    ChooseDay 32, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day32_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 32, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day33_Click()" & vbCrLf
+    s = s & "    ChooseDay 33, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day33_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 33, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day34_Click()" & vbCrLf
+    s = s & "    ChooseDay 34, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day34_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 34, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day35_Click()" & vbCrLf
+    s = s & "    ChooseDay 35, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day35_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 35, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day36_Click()" & vbCrLf
+    s = s & "    ChooseDay 36, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day36_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 36, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day37_Click()" & vbCrLf
+    s = s & "    ChooseDay 37, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day37_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 37, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day38_Click()" & vbCrLf
+    s = s & "    ChooseDay 38, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day38_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 38, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day39_Click()" & vbCrLf
+    s = s & "    ChooseDay 39, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day39_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 39, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day40_Click()" & vbCrLf
+    s = s & "    ChooseDay 40, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day40_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 40, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day41_Click()" & vbCrLf
+    s = s & "    ChooseDay 41, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day41_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 41, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day42_Click()" & vbCrLf
+    s = s & "    ChooseDay 42, False" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    s = s & "Private Sub Day42_DblClick(ByVal Cancel As MSForms.ReturnBoolean)" & vbCrLf
+    s = s & "    ChooseDay 42, True" & vbCrLf
+    s = s & "End Sub" & vbCrLf
+    CalendarFormSource = s
+End Function
+
+Private Function CalendarBridgeSource() As String
+    Dim s As String
+    s = s & "Option Explicit" & vbCrLf
+    s = s & "" & vbCrLf
+    s = s & "Public Function PickLedgerCalendarDate(Optional ByVal initialValue As Variant) As Variant" & vbCrLf
+    s = s & "    Dim picker As Object, initial As Date" & vbCrLf
+    s = s & "    initial = CalendarInitialDate(initialValue)" & vbCrLf
+    s = s & "    Set picker = VBA.UserForms.Add(""LedgerCalendarPicker"")" & vbCrLf
+    s = s & "    picker.Prepare initial" & vbCrLf
+    s = s & "    picker.Show vbModal" & vbCrLf
+    s = s & "    PickLedgerCalendarDate = picker.SelectedSerial" & vbCrLf
+    s = s & "    Unload picker" & vbCrLf
+    s = s & "End Function" & vbCrLf
+    s = s & "" & vbCrLf
+    s = s & "Public Function LedgerCalendarSelect(ByVal owner As Object, ByVal target As Object) As Variant" & vbCrLf
+    s = s & "    Dim selected As Variant" & vbCrLf
+    s = s & "    If target.Locked Then Exit Function" & vbCrLf
+    s = s & "    selected = PickLedgerCalendarDate(NormalizeDate(target.Value))" & vbCrLf
+    s = s & "    If IsEmpty(selected) Then Exit Function" & vbCrLf
+    s = s & "    ' Detail buttons consume the serial; the legacy extraction/registration caller does not." & vbCrLf
+    s = s & "    If target.Parent.Name <> ""EntryD"" Then" & vbCrLf
+    s = s & "        owner.ApplyLedgerCalendarDate target, ExcelCalendarDate(CDbl(selected))" & vbCrLf
+    s = s & "    End If" & vbCrLf
+    s = s & "    LedgerCalendarSelect = selected" & vbCrLf
+    s = s & "End Function" & vbCrLf
+    s = s & "" & vbCrLf
+    s = s & "Private Function CalendarInitialDate(ByVal value As Variant) As Date" & vbCrLf
+    s = s & "    CalendarInitialDate = Date" & vbCrLf
+    s = s & "    On Error GoTo UseToday" & vbCrLf
+    s = s & "    If IsError(value) Or IsNull(value) Or IsEmpty(value) Then Exit Function" & vbCrLf
+    s = s & "    If VarType(value) = vbDate Then" & vbCrLf
+    s = s & "        CalendarInitialDate = DateValue(value)" & vbCrLf
+    s = s & "    ElseIf IsNumeric(value) Then" & vbCrLf
+    s = s & "        If CDbl(value) >= 1 And CDbl(value) <= 2958465 And Fix(CDbl(value)) <> 60 Then" & vbCrLf
+    s = s & "            CalendarInitialDate = ExcelCalendarDate(Fix(CDbl(value)))" & vbCrLf
+    s = s & "        End If" & vbCrLf
+    s = s & "    ElseIf IsDate(value) Then" & vbCrLf
+    s = s & "        CalendarInitialDate = DateValue(CDate(value))" & vbCrLf
+    s = s & "    End If" & vbCrLf
+    s = s & "    If CalendarInitialDate < DateSerial(1900, 1, 1) Then CalendarInitialDate = Date" & vbCrLf
+    s = s & "    Exit Function" & vbCrLf
+    s = s & "UseToday:" & vbCrLf
+    s = s & "    CalendarInitialDate = Date" & vbCrLf
+    s = s & "End Function" & vbCrLf
+    s = s & "" & vbCrLf
+    s = s & "Private Function ExcelCalendarDate(ByVal serial As Double) As Date" & vbCrLf
+    s = s & "    If serial < 60 Then serial = serial + 1" & vbCrLf
+    s = s & "    ExcelCalendarDate = CDate(serial)" & vbCrLf
+    s = s & "End Function" & vbCrLf
+    CalendarBridgeSource = s
+End Function
