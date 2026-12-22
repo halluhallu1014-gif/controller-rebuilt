@@ -1,0 +1,391 @@
+Option Explicit
+
+Public Sub InstallControllerDetailLayout()
+    On Error GoTo Failed
+    If ApplyControllerDetailLayout() Then MsgBox "処理経過入力画面を導入しました。今回追加した標準モジュールを削除して保存し、開き直してください。", vbInformation, "Controller"
+    Exit Sub
+Failed:
+    MsgBox Err.Description, vbExclamation, "Controller"
+End Sub
+
+Public Function ApplyControllerDetailLayout() As Boolean
+    Dim code As Object, original As String, project As Object, sheet As Worksheet
+    Dim index As Long, fieldRow As Long, editColumn As Long, idColumn As Long, oldEdit As Variant, message As String
+    Dim changed As Boolean, settingChanged As Boolean, eventsEnabled As Boolean
+    On Error GoTo Failed
+    eventsEnabled = Application.EnableEvents
+    If ThisWorkbook.ReadOnly Or ThisWorkbook.AutoSaveOn Or Not ThisWorkbook.Saved Then Err.Raise 5, , "編集可能なブックを保存してから実行してください。"
+    Set project = ThisWorkbook.VBProject
+    Set code = project.VBComponents("LedgerMain").CodeModule
+    original = code.Lines(1, code.CountOfLines)
+    If LayoutCodeMark(original) <> 13191372# Then Err.Raise 5, , "対象外の版です。変更していません。"
+    Set sheet = ThisWorkbook.Worksheets("Fields")
+    For index = 1 To sheet.UsedRange.Columns.Count
+        Select Case CStr(sheet.Cells(1, index).Value2)
+            Case "項目識別名": idColumn = index
+            Case "編集可否": editColumn = index
+        End Select
+    Next index
+    If idColumn = 0 Or editColumn = 0 Then Err.Raise 5, , "Fieldsの設定を確認できません。"
+    For index = 2 To sheet.Cells(sheet.Rows.Count, idColumn).End(xlUp).Row
+        If CStr(sheet.Cells(index, idColumn).Value2) = "ProcessingDepartment" Then
+            If fieldRow > 0 Then Err.Raise 5, , "処理部署の設定が重複しています。"
+            fieldRow = index
+        End If
+    Next index
+    If fieldRow = 0 Then Err.Raise 5, , "処理部署の設定がありません。"
+    oldEdit = sheet.Cells(fieldRow, editColumn).Value2
+    Application.EnableEvents = False
+    changed = True
+    code.InsertLines 2816, "Private Sub HideWorkLayout()" & vbCrLf & _
+        "    Dim index As Long" & vbCrLf & _
+        "    For index = 1 To 7" & vbCrLf & _
+        "        EntryD.Controls(""DetailChoice"" & index).Visible = False" & vbCrLf & _
+        "    Next index" & vbCrLf & _
+        "    EntryD.Controls(""WorkDateHeading"").Visible = False" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        ""
+    code.InsertLines 2824, "Private Sub HideRelatedLayout()" & vbCrLf & _
+        "    RelatedRows.Visible = False" & vbCrLf & _
+        "    RelatedPrevious.Visible = False" & vbCrLf & _
+        "    RelatedNext.Visible = False" & vbCrLf & _
+        "    RelatedCount.Visible = False" & vbCrLf & _
+        "    EntryD.Visible = True" & vbCrLf & _
+        "    isRelatedOpen = False" & vbCrLf & _
+        "End Sub"
+    code.InsertLines 2832, "" & vbCrLf & _
+        "Private Sub DetailRelatedToggle_Click()" & vbCrLf & _
+        "    If isBusy Or relatedPage Is Nothing Then Exit Sub" & vbCrLf & _
+        "    If isRelatedOpen Then" & vbCrLf & _
+        "        HideRelatedLayout" & vbCrLf & _
+        "        detailRelatedToggle.Caption = ""関連 "" & relatedPage(""Total"") & ""件""" & vbCrLf & _
+        "    Else" & vbCrLf & _
+        "        EntryD.Visible = False"
+    code.InsertLines 2840, "        RelatedRows.Visible = True" & vbCrLf & _
+        "        RelatedPrevious.Visible = True" & vbCrLf & _
+        "        RelatedNext.Visible = True" & vbCrLf & _
+        "        RelatedCount.Visible = True" & vbCrLf & _
+        "        isRelatedOpen = True" & vbCrLf & _
+        "        detailRelatedToggle.Caption = ""入力に戻る""" & vbCrLf & _
+        "        ShowRelatedPage 1" & vbCrLf & _
+        "    End If"
+    code.InsertLines 2848, "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub DetailChoice1_Click()" & vbCrLf & _
+        "    UpdateWorkChoice detailChoice1, ""ProcessingCategory""" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub DetailChoice2_Click()" & vbCrLf & _
+        "    UpdateWorkChoice detailChoice2, ""ProcessingCategory"""
+    code.InsertLines 2856, "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub DetailChoice3_Click()" & vbCrLf & _
+        "    UpdateWorkChoice detailChoice3, ""ProcessingCategory""" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub DetailChoice4_Click()" & vbCrLf & _
+        "    UpdateWorkChoice detailChoice4, ""ProcessingCategory"""
+    code.InsertLines 2864, "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub DetailChoice5_Click()" & vbCrLf & _
+        "    UpdateWorkChoice detailChoice5, ""ProcessingCategory""" & vbCrLf & _
+        "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub DetailChoice6_Click()" & vbCrLf & _
+        "    UpdateWorkChoice detailChoice6, ""ProcessingDepartment"""
+    code.InsertLines 2872, "End Sub" & vbCrLf & _
+        "" & vbCrLf & _
+        "Private Sub DetailChoice7_Click()" & vbCrLf & _
+        "    UpdateWorkChoice detailChoice7, ""ProcessingDepartment""" & vbCrLf & _
+        "End Sub"
+    code.InsertLines 2815, "Private Sub RenderWorkLayout()" & vbCrLf & _
+        "    isRendering = True" & vbCrLf & _
+        "    WorkField ""ApplicationReason"", ""請求の理由"", Array(5, 4, 533, 21)" & vbCrLf & _
+        "    WorkChoices ""ProcessingCategory"", ""処理区分"", Array(5, 45, 1, 5, 533, 106)" & vbCrLf & _
+        "    WorkChoices ""ProcessingDepartment"", ""処理部署"", Array(5, 85, 6, 7, 160, 79)" & vbCrLf & _
+        "    WorkField ""ProcessingGroup"", ""処理グループ"", Array(173, 85, 166, 21)" & vbCrLf & _
+        "    WorkField ""AssignedOfficer"", ""処理担当者"", Array(347, 85, 191, 21)" & vbCrLf & _
+        "    EntryD.Controls(""WorkDateHeading"").Top = 125"
+    code.InsertLines 2823, "    EntryD.Controls(""WorkDateHeading"").Visible = True" & vbCrLf & _
+        "    WorkField ""OfficeHandoverDate"", ""署等引継日"", Array(5, 141, 171, 21), 1" & vbCrLf & _
+        "    WorkField ""OfficeHandoverReason"", ""署等引継理由"", Array(184, 141, 354, 21)" & vbCrLf & _
+        "    WorkField ""WithdrawalReceivedDate"", ""取下書収受日"", Array(5, 180, 171, 21), 2" & vbCrLf & _
+        "    WorkField ""ProcessingDate"", ""処理年月日"", Array(184, 180, 171, 21), 3" & vbCrLf & _
+        "    WorkField ""EnforcementDate"", ""施行年月日"", Array(363, 180, 175, 21), 4" & vbCrLf & _
+        "    WorkField ""Remarks"", ""摘要"", Array(5, 220, 533, 24)" & vbCrLf & _
+        "    isRendering = False"
+    code.InsertLines 2831, "End Sub"
+    code.InsertLines 2814, "Private Sub UpdateWorkChoice(ByVal opt As MSForms.OptionButton, ByVal key As String)" & vbCrLf & _
+        "    Dim box As MSForms.TextBox, index As Long, item As MSForms.OptionButton" & vbCrLf & _
+        "    If isRendering Or isBusy Or Not opt.Value Then Exit Sub" & vbCrLf & _
+        "    Set box = WorkBox(key)" & vbCrLf & _
+        "    If box Is Nothing Then Exit Sub" & vbCrLf & _
+        "    If box.Locked Then Exit Sub" & vbCrLf & _
+        "    box.Value = opt.Caption" & vbCrLf & _
+        "    For index = 1 To 7"
+    code.InsertLines 2822, "        Set item = EntryD.Controls(""DetailChoice"" & index)" & vbCrLf & _
+        "        item.BackColor = IIf(item.Value, RGB(228, 237, 246), vbWhite)" & vbCrLf & _
+        "    Next index" & vbCrLf & _
+        "End Sub"
+    code.InsertLines 2813, "Private Sub WorkChoices(ByVal key As String, ByVal caption As String, ByVal bounds As Variant)" & vbCrLf & _
+        "    Dim box As MSForms.TextBox, title As MSForms.Label, opt As MSForms.OptionButton" & vbCrLf & _
+        "    Dim index As Long, x As Single, matched As Boolean" & vbCrLf & _
+        "    Set box = WorkBox(key)" & vbCrLf & _
+        "    If box Is Nothing Then Exit Sub" & vbCrLf & _
+        "    Set title = EntryD.Controls(""TitleD"" & Mid$(box.Name, 7))" & vbCrLf & _
+        "    title.Caption = caption" & vbCrLf & _
+        "    title.Font.Size = 10"
+    code.InsertLines 2821, "    title.Font.Bold = True" & vbCrLf & _
+        "    title.ForeColor = RGB(19, 43, 66)" & vbCrLf & _
+        "    title.Move bounds(0), bounds(1), bounds(4), 15" & vbCrLf & _
+        "    title.Visible = True" & vbCrLf & _
+        "    box.Locked = Not (detailEditable And detailWritable.Exists(box.Tag))" & vbCrLf & _
+        "    box.Visible = False" & vbCrLf & _
+        "    For index = bounds(2) To bounds(3)" & vbCrLf & _
+        "        Set opt = EntryD.Controls(""DetailChoice"" & index)"
+    code.InsertLines 2829, "        opt.Move bounds(0) + (index - bounds(2)) * bounds(5), bounds(1) + 16, bounds(5) - 3, 22" & vbCrLf & _
+        "        opt.Enabled = Not box.Locked" & vbCrLf & _
+        "        opt.Value = (CStr(box.Value) = opt.Caption)" & vbCrLf & _
+        "        If opt.Value Then matched = True" & vbCrLf & _
+        "        opt.BackColor = IIf(opt.Value, RGB(228, 237, 246), vbWhite)" & vbCrLf & _
+        "        opt.Visible = True" & vbCrLf & _
+        "    Next index" & vbCrLf & _
+        "    If Not matched And Len(CStr(box.Value)) > 0 Then title.Caption = caption & ""（現在："" & box.Value & ""）"""
+    code.InsertLines 2837, "End Sub"
+    code.InsertLines 2812, "Private Sub WorkField(ByVal key As String, ByVal caption As String, ByVal bounds As Variant, Optional ByVal dateSlot As Long = 0)" & vbCrLf & _
+        "    Dim box As MSForms.TextBox, title As MSForms.Label, control As MSForms.CommandButton" & vbCrLf & _
+        "    Set box = WorkBox(key)" & vbCrLf & _
+        "    If box Is Nothing Then Exit Sub" & vbCrLf & _
+        "    Set title = EntryD.Controls(""TitleD"" & Mid$(box.Name, 7))" & vbCrLf & _
+        "    title.Caption = caption" & vbCrLf & _
+        "    title.ForeColor = RGB(19, 43, 66)" & vbCrLf & _
+        "    title.Font.Size = 10"
+    code.InsertLines 2820, "    title.Font.Bold = True" & vbCrLf & _
+        "    title.Move bounds(0), bounds(1), bounds(2), 15" & vbCrLf & _
+        "    title.Visible = True" & vbCrLf & _
+        "    box.Locked = Not (detailEditable And detailWritable.Exists(box.Tag))" & vbCrLf & _
+        "    box.BackColor = IIf(box.Locked, RGB(237, 240, 243), vbWhite)" & vbCrLf & _
+        "    box.Font.Size = 10" & vbCrLf & _
+        "    box.Multiline = (key = ""Remarks"")" & vbCrLf & _
+        "    box.Move bounds(0), bounds(1) + 16, bounds(2), bounds(3)"
+    code.InsertLines 2828, "    box.Visible = True" & vbCrLf & _
+        "    If dateSlot > 0 Then" & vbCrLf & _
+        "        Set control = EntryD.Controls(""DetailDate"" & dateSlot)" & vbCrLf & _
+        "        box.Width = bounds(2) - 45" & vbCrLf & _
+        "        control.Move bounds(0) + bounds(2) - 41, bounds(1) + 16, 41, 22" & vbCrLf & _
+        "        control.Tag = box.Name" & vbCrLf & _
+        "        control.Enabled = Not box.Locked" & vbCrLf & _
+        "        control.Visible = True"
+    code.InsertLines 2836, "    End If" & vbCrLf & _
+        "End Sub"
+    code.InsertLines 2811, "Private Function WorkBox(ByVal key As String) As MSForms.TextBox" & vbCrLf & _
+        "    Dim index As Long, box As MSForms.TextBox" & vbCrLf & _
+        "    For index = 1 To 64" & vbCrLf & _
+        "        Set box = EntryD.Controls(""ValueD"" & index)" & vbCrLf & _
+        "        If StrComp(CStr(box.Tag), key, vbTextCompare) = 0 Then" & vbCrLf & _
+        "            Set WorkBox = box" & vbCrLf & _
+        "            Exit Function" & vbCrLf & _
+        "        End If"
+    code.InsertLines 2819, "    Next index" & vbCrLf & _
+        "End Function"
+    code.DeleteLines 2469, 1
+    code.InsertLines 2469, "                control.Move x + 225, y + 17, 39, 21" & vbCrLf & _
+        "                control.Enabled = True"
+    code.InsertLines 2451, "    Next slot" & vbCrLf & _
+        "    If Not detailBasicSelected Then" & vbCrLf & _
+        "        detailPageBack.Visible = False" & vbCrLf & _
+        "        detailPageNext.Visible = False" & vbCrLf & _
+        "        detailPagesLabel.Visible = False" & vbCrLf & _
+        "        RenderWorkLayout" & vbCrLf & _
+        "        Exit Sub" & vbCrLf & _
+        "    End If"
+    code.InsertLines 2459, "    For slot = 1 To 8" & vbCrLf & _
+        "        Set control = EntryD.Controls(""DetailDate"" & slot)"
+    code.DeleteLines 2448, 1
+    code.InsertLines 2448, "        Set control = EntryD.Controls(""DetailDate"" & slot)"
+    code.DeleteLines 2439, 1
+    code.InsertLines 2439, "    detailWorkTab.Font.Bold = Not detailBasicSelected" & vbCrLf & _
+        "    detailWorkTab.BackColor = IIf(detailBasicSelected, RGB(231, 235, 239), RGB(19, 43, 66))" & vbCrLf & _
+        "    detailWorkTab.ForeColor = IIf(detailBasicSelected, RGB(19, 43, 66), vbWhite)" & vbCrLf & _
+        "    detailBasicTab.BackColor = IIf(detailBasicSelected, RGB(19, 43, 66), RGB(231, 235, 239))" & vbCrLf & _
+        "    detailBasicTab.ForeColor = IIf(detailBasicSelected, vbWhite, RGB(19, 43, 66))"
+    code.InsertLines 2428, "    HideRelatedLayout" & vbCrLf & _
+        "    If Not relatedPage Is Nothing Then detailRelatedToggle.Caption = ""関連 "" & relatedPage(""Total"") & ""件""" & vbCrLf & _
+        "    HideWorkLayout"
+    code.DeleteLines 2419, 3
+    code.DeleteLines 2414, 3
+    code.InsertLines 2414, "    Select Case key" & vbCrLf & _
+        "        Case ""ApplicationReason"", ""ProcessingCategory"", ""ProcessingDepartment"", ""ProcessingGroup"", ""AssignedOfficer"", _" & vbCrLf & _
+        "             ""OfficeHandoverDate"", ""OfficeHandoverReason"", ""WithdrawalReceivedDate"", ""ProcessingDate"", ""EnforcementDate"", ""Remarks"""
+    code.DeleteLines 2389, 1
+    code.InsertLines 2389, "        If Len(box.Tag) > 0 Then"
+    code.DeleteLines 2380, 1
+    code.InsertLines 2380, "        detailIdentity(index).Caption = DetailCaptionText(optionsForLabel(index - 1))"
+    code.DeleteLines 2378, 1
+    code.InsertLines 2378, "        Array(""CombinedCaseNumber"", ""共通番号枝番号"", ""共通番号枝番"", ""CommonNumber"", ""共通番号""), Array(""番号""), Array(""OfficeName"", ""署名""))"
+    code.InsertLines 2355, "    captions = Array(""審査中"", ""対応中"", ""決議中"", ""決裁済"", ""処理不要"", ""署"", ""センター"")" & vbCrLf & _
+        "    For index = 1 To 7" & vbCrLf & _
+        "        Set opt = EntryD.Controls.Add(""Forms.OptionButton.1"", ""DetailChoice"" & index, False)" & vbCrLf & _
+        "        opt.Caption = captions(index - 1)" & vbCrLf & _
+        "        opt.GroupName = IIf(index <= 5, ""DetailStatus"", ""DetailDepartment"")" & vbCrLf & _
+        "        opt.BackColor = vbWhite" & vbCrLf & _
+        "        opt.ForeColor = RGB(19, 43, 66)" & vbCrLf & _
+        "        opt.Font.Size = 10"
+    code.InsertLines 2363, "        Select Case index" & vbCrLf & _
+        "            Case 1: Set detailChoice1 = opt" & vbCrLf & _
+        "            Case 2: Set detailChoice2 = opt" & vbCrLf & _
+        "            Case 3: Set detailChoice3 = opt" & vbCrLf & _
+        "            Case 4: Set detailChoice4 = opt" & vbCrLf & _
+        "            Case 5: Set detailChoice5 = opt" & vbCrLf & _
+        "            Case 6: Set detailChoice6 = opt" & vbCrLf & _
+        "            Case 7: Set detailChoice7 = opt"
+    code.InsertLines 2371, "        End Select" & vbCrLf & _
+        "    Next index" & vbCrLf & _
+        "    Set label = EntryD.Controls.Add(""Forms.Label.1"", ""WorkDateHeading"", False)" & vbCrLf & _
+        "    label.Caption = ""引継・処理日程""" & vbCrLf & _
+        "    label.Move 5, 100, 533, 15" & vbCrLf & _
+        "    label.BackColor = vbWhite" & vbCrLf & _
+        "    label.ForeColor = RGB(101, 123, 142)" & vbCrLf & _
+        "    label.Font.Bold = True"
+    code.DeleteLines 2342, 2
+    code.InsertLines 2342, "        Set control = EntryD.Controls.Add(""Forms.CommandButton.1"", ""DetailDate"" & index, False)" & vbCrLf & _
+        "        control.Caption = ""日付""" & vbCrLf & _
+        "        control.BackColor = RGB(232, 239, 246)" & vbCrLf & _
+        "        control.ForeColor = RGB(19, 43, 66)"
+    code.DeleteLines 2333, 8
+    code.InsertLines 2333, "    detailBackSearch.Move 387, 360, 88, 25" & vbCrLf & _
+        "    detailBackSearch.Caption = ""検索結果に戻る""" & vbCrLf & _
+        "    UpdateButton.Move 479, 360, 86, 25" & vbCrLf & _
+        "    UpdateButton.Caption = ""保存登録""" & vbCrLf & _
+        "    UpdateButton.BackColor = RGB(19, 43, 66)" & vbCrLf & _
+        "    UpdateButton.ForeColor = vbWhite" & vbCrLf & _
+        "    RelatedRows.Move RelatedRows.Left, DetailPane.Top + 84, RelatedRows.Width, 222" & vbCrLf & _
+        "    RelatedPrevious.Move 9, 316, 75, 23"
+    code.InsertLines 2341, "    RelatedNext.Move 90, 316, 75, 23" & vbCrLf & _
+        "    RelatedCount.Move 178, 321"
+    code.DeleteLines 2327, 5
+    code.InsertLines 2327, "    OriginalButton.Move 9, 360, 95, 25" & vbCrLf & _
+        "    OriginalButton.Caption = ""元ファイルを開く""" & vbCrLf & _
+        "    CopyNameButton.Move 108, 360, 90, 25" & vbCrLf & _
+        "    CopyNameButton.Caption = ""氏名コピー""" & vbCrLf & _
+        "    CopyAddressButton.Visible = False" & vbCrLf & _
+        "    CopyAddressButton.TabStop = False" & vbCrLf & _
+        "    CopyCommonButton.Move 202, 360, 103, 25" & vbCrLf & _
+        "    CopyCommonButton.Caption = ""共通番号コピー"""
+    code.InsertLines 2335, "    Set detailRelatedToggle = DetailPane.Controls.Add(""Forms.CommandButton.1"", ""DetailRelatedToggle"", False)" & vbCrLf & _
+        "    detailRelatedToggle.Move 309, 360, 74, 25"
+    code.DeleteLines 2318, 6
+    code.InsertLines 2318, "    detailWorkTab.Caption = ""処理経過入力""" & vbCrLf & _
+        "    detailBasicTab.Caption = ""基本事項""" & vbCrLf & _
+        "    detailEditBasic.Caption = ""基本情報を訂正""" & vbCrLf & _
+        "    detailPageBack.Caption = ""前へ""" & vbCrLf & _
+        "    detailPageNext.Caption = ""次へ""" & vbCrLf & _
+        "    EntryD.Move 9, 82, 556, 274" & vbCrLf & _
+        "    EntryD.BackColor = vbWhite"
+    code.DeleteLines 2312, 3
+    code.InsertLines 2312, "    detailWorkTab.Move 9, 53, 112, 25" & vbCrLf & _
+        "    detailBasicTab.Move 124, 53, 87, 25" & vbCrLf & _
+        "    detailEditBasic.Move 216, 53, 106, 25"
+    code.DeleteLines 2300, 4
+    code.InsertLines 2300, "        label.Move starts(index - 1), 22, widths(index - 1), 25" & vbCrLf & _
+        "        label.BackColor = vbWhite" & vbCrLf & _
+        "        label.ForeColor = RGB(19, 43, 66)" & vbCrLf & _
+        "        label.Font.Size = IIf(index = 2, 10, 12)" & vbCrLf & _
+        "        label.Font.Bold = True"
+    code.InsertLines 2299, "        Set label = DetailPane.Controls.Add(""Forms.Label.1"", ""DetailIdentityTitle"" & index, True)" & vbCrLf & _
+        "        label.Move starts(index - 1), 7, widths(index - 1), 15" & vbCrLf & _
+        "        label.Caption = captions(index - 1)" & vbCrLf & _
+        "        label.BackColor = vbWhite" & vbCrLf & _
+        "        label.ForeColor = RGB(101, 123, 142)" & vbCrLf & _
+        "        label.Font.Size = 9"
+    code.DeleteLines 2295, 2
+    code.InsertLines 2295, "    Dim index As Long, control As MSForms.CommandButton, label As MSForms.Label" & vbCrLf & _
+        "    Dim widths As Variant, starts As Variant, captions As Variant, opt As MSForms.OptionButton" & vbCrLf & _
+        "    widths = Array(146, 207, 92, 108)" & vbCrLf & _
+        "    starts = Array(9, 155, 362, 454)" & vbCrLf & _
+        "    captions = Array(""氏名"", ""共通番号"", ""番号"", ""署名"")"
+    code.DeleteLines 1358, 4
+    code.DeleteLines 591, 1
+    code.InsertLines 591, "            rawValue = detail(""Fields"")(FieldHeader(fields, id))" & vbCrLf & _
+        "            If Not IsError(rawValue) And Not IsNull(rawValue) And Not IsEmpty(rawValue) Then value = CStr(rawValue)"
+    code.DeleteLines 587, 1
+    code.InsertLines 587, "    Dim value As String, rawValue As Variant"
+    code.DeleteLines 450, 1
+    code.InsertLines 450, "    For index = 1 To capacity"
+    code.DeleteLines 446, 1
+    code.InsertLines 446, "    capacity = entry.Controls.count \ 2" & vbCrLf & _
+        "    If isDetail Then capacity = 64" & vbCrLf & _
+        "    If slots.count > capacity Then"
+    code.DeleteLines 440, 1
+    code.InsertLines 440, "    Dim isDetail As Boolean, visibleBottom As Single, capacity As Long"
+    code.DeleteLines 406, 1
+    code.InsertLines 406, "    Set relatedPage = LedgerPage(relatedResult, 1, displayOptions)" & vbCrLf & _
+        "    detailRelatedToggle.Visible = (relatedPage(""Total"") > 0)" & vbCrLf & _
+        "    detailRelatedToggle.Caption = ""関連 "" & relatedPage(""Total"") & ""件"""
+    code.InsertLines 364, "    HideRelatedLayout" & vbCrLf & _
+        "    detailRelatedToggle.Visible = False"
+    code.DeleteLines 233, 1
+    code.InsertLines 233, "    RelatedRows.Visible = False"
+    code.InsertLines 53, "" & vbCrLf & _
+        "Private WithEvents detailRelatedToggle As MSForms.CommandButton" & vbCrLf & _
+        "Private isRelatedOpen As Boolean" & vbCrLf & _
+        "Private WithEvents detailChoice1 As MSForms.OptionButton" & vbCrLf & _
+        "Private WithEvents detailChoice2 As MSForms.OptionButton" & vbCrLf & _
+        "Private WithEvents detailChoice3 As MSForms.OptionButton" & vbCrLf & _
+        "Private WithEvents detailChoice4 As MSForms.OptionButton" & vbCrLf & _
+        "Private WithEvents detailChoice5 As MSForms.OptionButton"
+    code.InsertLines 61, "Private WithEvents detailChoice6 As MSForms.OptionButton" & vbCrLf & _
+        "Private WithEvents detailChoice7 As MSForms.OptionButton"
+    If LayoutCodeMark(code.Lines(1, code.CountOfLines)) <> 615827109# Then Err.Raise 5, , "画面コードが一致しません。"
+    settingChanged = True
+    sheet.Cells(fieldRow, editColumn).Value2 = "○"
+    Application.EnableEvents = eventsEnabled
+    ApplyControllerDetailLayout = True
+    Exit Function
+Failed:
+    message = Err.Description
+    On Error Resume Next
+    If settingChanged Then sheet.Cells(fieldRow, editColumn).Value2 = oldEdit
+    If changed Then
+        code.DeleteLines 1, code.CountOfLines
+        InsertLayoutLines code, 1, original
+    End If
+    Application.EnableEvents = eventsEnabled
+    On Error GoTo 0
+    Err.Raise 5, , message
+End Function
+
+Private Sub InsertLayoutLines(ByVal code As Object, ByVal start As Long, ByVal value As String)
+    Dim lines As Variant, index As Long, block As String, count As Long
+    lines = Split(Replace(value, vbCrLf, vbLf), vbLf)
+    For index = 0 To UBound(lines)
+        If count > 0 Then block = block & vbCrLf
+        block = block & lines(index)
+        count = count + 1
+        If count = 8 Or index = UBound(lines) Then
+            code.InsertLines start, block
+            start = start + count
+            count = 0
+            block = ""
+        End If
+    Next index
+End Sub
+
+Private Function LayoutCodeMark(ByVal value As String) As Double
+    Dim hash As Double, index As Long, character As String, quoted As Boolean, unit As Long
+    value = Replace(value, vbCr, "")
+    Do While Right$(value, 1) = vbLf
+        value = Left$(value, Len(value) - 1)
+    Loop
+    For index = 1 To Len(value)
+        character = Mid$(value, index, 1)
+        If character = """" Then quoted = Not quoted
+        If Not quoted And character >= "A" And character <= "Z" Then character = LCase$(character)
+        unit = AscW(character)
+        If unit < 0 Then unit = unit + 65536
+        hash = hash * 131# + unit
+        hash = hash - Int(hash / 2147483647#) * 2147483647#
+    Next index
+    LayoutCodeMark = hash
+End Function
+
