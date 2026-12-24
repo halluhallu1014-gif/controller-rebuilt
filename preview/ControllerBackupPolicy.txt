@@ -152,6 +152,8 @@ Private Function BackupSource() As String
     s = s & "    On Error GoTo Failed" & vbCrLf
     s = s & "    Set book = state(""Book"")" & vbCrLf
     s = s & "    Set context = state(""Context"")" & vbCrLf
+    s = s & "    reason = BackupScopeIssue(state, id)" & vbCrLf
+    s = s & "    If Len(reason) > 0 Then CaptureCachedBackup = reason: Exit Function" & vbCrLf
     s = s & "    Set catalog = state(""Catalog"")" & vbCrLf
     s = s & "    Set address = GetLedgerSettings()(""Address"")(id)" & vbCrLf
     s = s & "    For Each entry In catalog" & vbCrLf
@@ -380,7 +382,19 @@ Private Function BackupSource() As String
     s = s & "" & vbCrLf
     s = s & "Private Function CreateDailyState(ByVal book As Workbook, ByVal context As Object) As Object" & vbCrLf
     s = s & "    Dim state As Object, logs As New Collection" & vbCrLf
+    s = s & "    Dim records As Variant, pending As Object, held As Object, op As Variant, id As Variant" & vbCrLf
+    s = s & "    If book.ReadOnly Then Err.Raise SAFETY_ERROR, , ""バックアップ先を使用中です。""" & vbCrLf
+    s = s & "    records = JournalRecords(SafetySheet(book, context, ""Journal""))" & vbCrLf
+    s = s & "    Set pending = PendingFromTable(records)" & vbCrLf
+    s = s & "    Set held = WriteDictionary()" & vbCrLf
+    s = s & "    For Each op In pending.Keys" & vbCrLf
+    s = s & "        For Each id In pending(op)(""Targets"").Keys" & vbCrLf
+    s = s & "            held(CStr(id)) = True" & vbCrLf
+    s = s & "        Next id" & vbCrLf
+    s = s & "    Next op" & vbCrLf
     s = s & "    Set state = WriteDictionary()" & vbCrLf
+    s = s & "    state.Add ""Journal"", records" & vbCrLf
+    s = s & "    state.Add ""Held"", held" & vbCrLf
     s = s & "    state.Add ""Book"", book" & vbCrLf
     s = s & "    state.Add ""Context"", context" & vbCrLf
     s = s & "    state.Add ""Catalog"", BackupDirectory(book, context)" & vbCrLf
@@ -388,6 +402,19 @@ Private Function BackupSource() As String
     s = s & "    state.Add ""Changed"", False" & vbCrLf
     s = s & "    state.Add ""Log"", logs" & vbCrLf
     s = s & "    Set CreateDailyState = state" & vbCrLf
+    s = s & "End Function" & vbCrLf
+    s = s & "" & vbCrLf
+    s = s & "Private Function BackupScopeIssue(ByVal state As Object, ByVal id As String) As String" & vbCrLf
+    s = s & "    Dim records As Variant, scope As Object, owner As String, actor As String" & vbCrLf
+    s = s & "    If state(""Held"").Exists(id) Then" & vbCrLf
+    s = s & "        BackupScopeIssue = ""復旧待ちの管理簿は日次バックアップ保留: "" & id" & vbCrLf
+    s = s & "        Exit Function" & vbCrLf
+    s = s & "    End If" & vbCrLf
+    s = s & "    records = state(""Journal"")" & vbCrLf
+    s = s & "    Set scope = WriteDictionary()" & vbCrLf
+    s = s & "    scope.Add id, True" & vbCrLf
+    s = s & "    owner = JournalOwner(records, actor, scope)" & vbCrLf
+    s = s & "    If Len(owner) > 0 Then BackupScopeIssue = ""使用中の管理簿は日次バックアップ保留: "" & id & "" "" & actor" & vbCrLf
     s = s & "End Function"
     BackupSource = s
 End Function
@@ -402,6 +429,8 @@ Private Function ManualSource() As String
     s = s & "    Set address = GetLedgerSettings()(""Address"")(id)" & vbCrLf
     s = s & "    Set book = OpenSafetyStore(context, False)" & vbCrLf
     s = s & "    Set state = CreateDailyState(book, context)" & vbCrLf
+    s = s & "    reason = BackupScopeIssue(state, id)" & vbCrLf
+    s = s & "    If Len(reason) > 0 Then Err.Raise SAFETY_ERROR, , reason" & vbCrLf
     s = s & "    reason = CaptureCachedBackup(state, id)" & vbCrLf
     s = s & "    Set catalog = state(""Catalog"")" & vbCrLf
     s = s & "    For Each entry In catalog" & vbCrLf
@@ -431,6 +460,8 @@ Private Function ManualSource() As String
     s = s & "    Set address = GetLedgerSettings()(""Address"")(id)" & vbCrLf
     s = s & "    Set book = OpenSafetyStore(context, False)" & vbCrLf
     s = s & "    Set state = CreateDailyState(book, context)" & vbCrLf
+    s = s & "    reason = BackupScopeIssue(state, id)" & vbCrLf
+    s = s & "    If Len(reason) > 0 Then Err.Raise SAFETY_ERROR, , reason" & vbCrLf
     s = s & "    Set catalog = state(""Catalog"")" & vbCrLf
     s = s & "    For Each entry In catalog" & vbCrLf
     s = s & "        meta = entry(2)" & vbCrLf
