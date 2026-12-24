@@ -1,0 +1,486 @@
+Option Explicit
+
+' 既存のカレンダー統合版・詳細画面改良版に対するバックアップ処理限定更新。
+Public Sub InstallControllerBackupPolicy()
+    Dim reason As String
+    reason = ApplyControllerBackupPolicy()
+    If Len(reason) = 0 Then
+        MsgBox "バックアップ改良を適用しました。今回追加した標準モジュールを削除し、保存して開き直してください。", vbInformation, "Controller"
+    Else
+        MsgBox reason, vbExclamation, "Controller"
+    End If
+End Sub
+
+Public Function ApplyControllerBackupPolicy() As String
+    Dim formCode As Object, backupCode As Object, oldForm As String, oldBackup As String
+    Dim configureText As String, storeText As String, reason As String, changed As Boolean
+    On Error GoTo Failed
+    If ThisWorkbook.ReadOnly Or ThisWorkbook.AutoSaveOn Or Not ThisWorkbook.Saved Then Err.Raise 5, , "編集可能なブックを保存してから実行してください。"
+    Set formCode = ThisWorkbook.VBProject.VBComponents("LedgerMain").CodeModule
+    Set backupCode = ThisWorkbook.VBProject.VBComponents("LedgerSafetyBackup").CodeModule
+    oldForm = formCode.Lines(1, formCode.CountOfLines)
+    oldBackup = backupCode.Lines(1, backupCode.CountOfLines)
+    If InStr(oldBackup, "Private Function CreateDailyState(") > 0 Then
+        ApplyControllerBackupPolicy = "既に導入済みです。"
+        Exit Function
+    End If
+    configureText = ProcedureText(formCode, "Configure")
+    If InStr(configureText, "LoadLedgersQuietly") = 0 Or InStr(oldForm, "Private Sub MaintainBackupsQuietly()") = 0 Then Err.Raise 5, , "対象外のController版です。"
+    If InStr(ProcedureText(formCode, "UserForm_QueryClose"), "MaintainBackupsQuietly") = 0 Then Err.Raise 5, , "終了処理の対象版が一致しません。"
+    If InStr(ProcedureText(backupCode, "MaintainBackupSet"), "CommitDailySections") = 0 Then Err.Raise 5, , "バックアップ処理の対象版が一致しません。"
+    storeText = ProcedureText(backupCode, "StoreSafetyBackup")
+    Dim beforeText As String, afterText As String
+    beforeText = "    Set snapshot = BuildLedgerSnapshot(data, address, GetLedgerSettings()(""KeyHeaders""))" & vbCrLf & _
+                 "    values(1, 13) = snapshot(""RowsByKey"").count"
+    afterText = "    If UBound(descriptor) >= 4 Then" & vbCrLf & _
+                "        values(1, 13) = CLng(descriptor(4))" & vbCrLf & _
+                "    Else" & vbCrLf & beforeText & vbCrLf & "    End If"
+    If InStr(1, storeText, beforeText, vbTextCompare) = 0 Then Err.Raise 5, , "バックアップデータ格納処理の対象版が一致しません。"
+    ' 先に既存入口と対象を全確認。既存の17部品・他モジュールは変更しない。
+    Call ProcedureText(backupCode, "BackupLedgerDayCore")
+    Call ProcedureText(backupCode, "PruneSafetyBackupsCore")
+    Call ProcedureText(backupCode, "CommitDailySections")
+    changed = True
+    ReplaceProcedure backupCode, "StoreSafetyBackup", Replace(storeText, beforeText, afterText, 1, 1, vbTextCompare)
+    ReplaceProcedure backupCode, "CommitDailySections", ""
+    ReplaceProcedure backupCode, "PruneSafetyBackupsCore", ""
+    ReplaceProcedure backupCode, "BackupLedgerDayCore", ""
+    ReplaceProcedure backupCode, "PruneSafetyBackups", ""
+    ReplaceProcedure backupCode, "BackupLedgerDay", ManualSource()
+    ReplaceProcedure backupCode, "MaintainBackupSet", BackupSource()
+    ReplaceProcedure formCode, "UserForm_QueryClose", CloseSource()
+    configureText = Left$(configureText, Len(configureText) - Len("End Sub")) & "    CaptureStartupBackup" & vbCrLf & "End Sub"
+    ReplaceProcedure formCode, "Configure", configureText
+    InsertCode formCode, formCode.CountOfLines + 1, vbCrLf & StartupSource()
+    Exit Function
+Failed:
+    reason = Err.Description
+    If changed Then
+        On Error Resume Next
+        formCode.DeleteLines 1, formCode.CountOfLines
+        InsertCode formCode, 1, oldForm
+        backupCode.DeleteLines 1, backupCode.CountOfLines
+        InsertCode backupCode, 1, oldBackup
+        On Error GoTo 0
+    End If
+    ApplyControllerBackupPolicy = "改良を適用できませんでした：" & reason
+End Function
+
+Private Function ProcedureText(ByVal code As Object, ByVal name As String) As String
+    Dim first As Long, last As Long, line As Long, sentence As String
+    first = code.ProcBodyLine(name, 0)
+    For line = first To code.CountOfLines
+        sentence = Trim$(code.Lines(line, 1))
+        If sentence = "End Function" Or sentence = "End Sub" Then
+            last = line
+            Exit For
+        End If
+    Next line
+    If last < first Then Err.Raise 5, , "処理を特定できません：" & name
+    ProcedureText = code.Lines(first, last - first + 1)
+End Function
+
+Private Sub ReplaceProcedure(ByVal code As Object, ByVal name As String, ByVal value As String)
+    Dim first As Long, previous As String
+    first = code.ProcBodyLine(name, 0)
+    previous = ProcedureText(code, name)
+    code.DeleteLines first, UBound(Split(previous, vbCrLf)) + 1
+    If Len(value) > 0 Then InsertCode code, first, value
+End Sub
+
+Private Sub InsertCode(ByVal code As Object, ByVal first As Long, ByVal value As String)
+    Dim lines As Variant, index As Long, stopAt As Long, part As String, current As Long
+    lines = Split(value, vbCrLf)
+    current = first
+    For index = 0 To UBound(lines) Step 8
+        stopAt = index + 7
+        If stopAt > UBound(lines) Then stopAt = UBound(lines)
+        part = CStr(lines(index))
+        Dim offset As Long
+        For offset = index + 1 To stopAt
+            part = part & vbCrLf & lines(offset)
+        Next offset
+        If Len(part) = 0 Then part = " "
+        code.InsertLines current, part
+        current = current + stopAt - index + 1
+    Next index
+End Sub
+
+Private Function BackupSource() As String
+    Dim s As String
+    s = s & "Public Function MaintainBackupSet(ByVal policy As Object, Optional ByVal progressView As LedgerMain = Nothing) As String" & vbCrLf
+    s = s & "    Dim context As Object, book As Workbook, addresses As Object, id As Variant" & vbCrLf
+    s = s & "    Dim address As Object, warnings As String" & vbCrLf
+    s = s & "    Dim state As Object, reason As String" & vbCrLf
+    s = s & "    On Error GoTo Failed" & vbCrLf
+    s = s & "    Set context = policy(""Safety"")" & vbCrLf
+    s = s & "    RequireSafetyActor context" & vbCrLf
+    s = s & "    Set addresses = GetLedgerSettings()(""Address"")" & vbCrLf
+    s = s & "    Set book = OpenSafetyStore(context, False)" & vbCrLf
+    s = s & "    If book.ReadOnly Then" & vbCrLf
+    s = s & "        CloseFile book" & vbCrLf
+    s = s & "        MaintainBackupSet = ""バックアップ先を使用中のため今回は見送りました。""" & vbCrLf
+    s = s & "        Exit Function" & vbCrLf
+    s = s & "    End If" & vbCrLf
+    s = s & "    Set state = CreateDailyState(book, context)" & vbCrLf
+    s = s & "    For Each id In addresses.Keys" & vbCrLf
+    s = s & "        Set address = addresses(id)" & vbCrLf
+    s = s & "        Select Case LCase$(WriteText(address, ""ファイルの役割""))" & vbCrLf
+    s = s & "        Case ""master"", ""branch""" & vbCrLf
+    s = s & "            If Not progressView Is Nothing Then progressView.UpdateQuietProgress ""バックアップを確認中""" & vbCrLf
+    s = s & "            reason = CaptureCachedBackup(state, CStr(id))" & vbCrLf
+    s = s & "            If Len(reason) > 0 Then warnings = warnings & reason & vbCrLf" & vbCrLf
+    s = s & "        End Select" & vbCrLf
+    s = s & "    Next id" & vbCrLf
+    s = s & "    reason = AppendStartupBackupLog(state)" & vbCrLf
+    s = s & "    If Len(reason) > 0 Then warnings = warnings & reason & vbCrLf" & vbCrLf
+    s = s & "    CloseFile book, CBool(state(""Changed""))" & vbCrLf
+    s = s & "    MaintainBackupSet = warnings" & vbCrLf
+    s = s & "    Exit Function" & vbCrLf
+    s = s & "Failed:" & vbCrLf
+    s = s & "    reason = Err.Description" & vbCrLf
+    s = s & "    On Error Resume Next" & vbCrLf
+    s = s & "    CloseFile book, False" & vbCrLf
+    s = s & "    MaintainBackupSet = warnings & ""バックアップを保存できませんでした："" & reason" & vbCrLf
+    s = s & "End Function" & vbCrLf
+    s = s & "" & vbCrLf
+    s = s & "Private Function CaptureCachedBackup(ByVal state As Object, ByVal id As String) As String" & vbCrLf
+    s = s & "    Dim book As Workbook, context As Object, catalog As Collection" & vbCrLf
+    s = s & "    Dim address As Object, snapshot As Object, data As Variant, sections As Object" & vbCrLf
+    s = s & "    Dim entry As Variant, meta As Variant, todayId As String, buffer As Variant" & vbCrLf
+    s = s & "    Dim target As Range, sheet As Worksheet, didWrite As Boolean, reason As String" & vbCrLf
+    s = s & "    On Error GoTo Failed" & vbCrLf
+    s = s & "    Set book = state(""Book"")" & vbCrLf
+    s = s & "    Set context = state(""Context"")" & vbCrLf
+    s = s & "    Set catalog = state(""Catalog"")" & vbCrLf
+    s = s & "    Set address = GetLedgerSettings()(""Address"")(id)" & vbCrLf
+    s = s & "    For Each entry In catalog" & vbCrLf
+    s = s & "        meta = entry(2)" & vbCrLf
+    s = s & "        If BackupMatchesLedger(meta, id, address) Then" & vbCrLf
+    s = s & "            If Int(CDbl(meta(1, 4))) = CDbl(Date) Then" & vbCrLf
+    s = s & "                todayId = CStr(meta(1, 2))" & vbCrLf
+    s = s & "                Exit For" & vbCrLf
+    s = s & "            End If" & vbCrLf
+    s = s & "        End If" & vbCrLf
+    s = s & "    Next entry" & vbCrLf
+    s = s & "    If Len(todayId) = 0 Then" & vbCrLf
+    s = s & "        Set snapshot = GetLedger(id)" & vbCrLf
+    s = s & "        data = snapshot(""Data"")" & vbCrLf
+    s = s & "        Set sections = WriteDictionary()" & vbCrLf
+    s = s & "        todayId = CStr(context(""OperationId"")) & ""/Daily/"" & id" & vbCrLf
+    s = s & "        StoreSafetyBackup context, Array(""Daily"", todayId, id, address, snapshot(""RowsByKey"").Count), data, sections" & vbCrLf
+    s = s & "        buffer = sections(""Backup/"" & id)" & vbCrLf
+    s = s & "        Set target = FindBackupWriteRange(book, context, buffer)" & vbCrLf
+    s = s & "        Set sheet = target.Worksheet" & vbCrLf
+    s = s & "        If IsEmpty(sheet.Cells(1, 1).Value2) Then sheet.Cells(1, 1).Value2 = ""LedgerSafety1 Backup""" & vbCrLf
+    s = s & "        buffer = SafetyLiterals(buffer)" & vbCrLf
+    s = s & "        WriteRange target, buffer" & vbCrLf
+    s = s & "        didWrite = True" & vbCrLf
+    s = s & "        state(""Changed"") = True" & vbCrLf
+    s = s & "        catalog.Add Array(sheet.Name, target.Row, ReadRange(target.Resize(1, BACKUP_META)))" & vbCrLf
+    s = s & "        state(""Log"").Add Array(context(""OperationId""), CDbl(Now), context(""Actor""), ""Backup"", id, 0&, 0&, 0&, ""Saved"", todayId)" & vbCrLf
+    s = s & "    End If" & vbCrLf
+    s = s & "    Call RemoveOldDailyGenerations(state, id, todayId)" & vbCrLf
+    s = s & "    If didWrite And LCase$(WriteText(address, ""ファイルの役割"")) = ""branch"" Then" & vbCrLf
+    s = s & "        reason = RecordMonthlyCounts(book, snapshot, id)" & vbCrLf
+    s = s & "        If Len(reason) > 0 Then CaptureCachedBackup = reason" & vbCrLf
+    s = s & "    End If" & vbCrLf
+    s = s & "    Exit Function" & vbCrLf
+    s = s & "Failed:" & vbCrLf
+    s = s & "    reason = Err.Description" & vbCrLf
+    s = s & "    On Error Resume Next" & vbCrLf
+    s = s & "    If Not target Is Nothing And Not didWrite Then" & vbCrLf
+    s = s & "        Err.Clear" & vbCrLf
+    s = s & "        target.ClearContents" & vbCrLf
+    s = s & "        If Err.Number <> 0 Then" & vbCrLf
+    s = s & "            reason = reason & "" / バックアップ書込範囲を戻せませんでした。""" & vbCrLf
+    s = s & "            On Error GoTo 0" & vbCrLf
+    s = s & "            Err.Raise SAFETY_ERROR, , reason" & vbCrLf
+    s = s & "        End If" & vbCrLf
+    s = s & "    End If" & vbCrLf
+    s = s & "    CaptureCachedBackup = ""バックアップ "" & id & ""："" & reason" & vbCrLf
+    s = s & "End Function" & vbCrLf
+    s = s & "" & vbCrLf
+    s = s & "Private Function BackupMatchesLedger(ByVal meta As Variant, ByVal id As String, ByVal address As Object) As Boolean" & vbCrLf
+    s = s & "    If CStr(meta(1, 1)) <> ""Daily"" Then Exit Function" & vbCrLf
+    s = s & "    If StrComp(CStr(meta(1, 3)), id, vbTextCompare) <> 0 Then Exit Function" & vbCrLf
+    s = s & "    BackupMatchesLedger = (CStr(meta(1, 5)) = WriteText(address, ""シート名"") And _" & vbCrLf
+    s = s & "        CStr(meta(1, 10)) = WriteText(address, ""フォルダURL"") And _" & vbCrLf
+    s = s & "        CStr(meta(1, 11)) = WriteText(address, ""ファイル名"") And _" & vbCrLf
+    s = s & "        CLng(meta(1, 6)) = CLng(address(""見出し行"")) And _" & vbCrLf
+    s = s & "        CLng(meta(1, 7)) = CLng(address(""データ開始行"")))" & vbCrLf
+    s = s & "End Function" & vbCrLf
+    s = s & "" & vbCrLf
+    s = s & "Private Function RemoveOldDailyGenerations(ByVal state As Object, ByVal id As String, ByVal todayId As String) As Long" & vbCrLf
+    s = s & "    Dim book As Workbook, catalog As Collection, address As Object, monday As Date" & vbCrLf
+    s = s & "    Dim entry As Variant, meta As Variant, oldest As Double, weekId As String, stamp As Double" & vbCrLf
+    s = s & "    Dim sheet As Worksheet, target As Range" & vbCrLf
+    s = s & "    Set book = state(""Book"")" & vbCrLf
+    s = s & "    Set catalog = state(""Catalog"")" & vbCrLf
+    s = s & "    Set address = GetLedgerSettings()(""Address"")(id)" & vbCrLf
+    s = s & "    monday = CDate(state(""Monday""))" & vbCrLf
+    s = s & "    For Each entry In catalog" & vbCrLf
+    s = s & "        meta = entry(2)" & vbCrLf
+    s = s & "        If BackupMatchesLedger(meta, id, address) Then" & vbCrLf
+    s = s & "            stamp = CDbl(meta(1, 4))" & vbCrLf
+    s = s & "            If Int(stamp) >= CDbl(monday) And Int(stamp) <= CDbl(Date) Then" & vbCrLf
+    s = s & "                If oldest = 0 Or stamp < oldest Then" & vbCrLf
+    s = s & "                    oldest = stamp" & vbCrLf
+    s = s & "                    weekId = CStr(meta(1, 2))" & vbCrLf
+    s = s & "                End If" & vbCrLf
+    s = s & "            End If" & vbCrLf
+    s = s & "        End If" & vbCrLf
+    s = s & "    Next entry" & vbCrLf
+    s = s & "    If Len(weekId) = 0 Or Len(todayId) = 0 Then Exit Function" & vbCrLf
+    s = s & "    For Each entry In catalog" & vbCrLf
+    s = s & "        meta = entry(2)" & vbCrLf
+    s = s & "        If BackupMatchesLedger(meta, id, address) Then" & vbCrLf
+    s = s & "            If CStr(meta(1, 2)) <> todayId And CStr(meta(1, 2)) <> weekId Then" & vbCrLf
+    s = s & "                Set sheet = book.Worksheets(CStr(entry(0)))" & vbCrLf
+    s = s & "                Set target = sheet.Cells(CLng(entry(1)), 1).Resize(CLng(meta(1, 8)) + 1, BACKUP_META + CLng(meta(1, 9)))" & vbCrLf
+    s = s & "                target.ClearContents" & vbCrLf
+    s = s & "                state(""Changed"") = True" & vbCrLf
+    s = s & "                RemoveOldDailyGenerations = RemoveOldDailyGenerations + 1" & vbCrLf
+    s = s & "            End If" & vbCrLf
+    s = s & "        End If" & vbCrLf
+    s = s & "    Next entry" & vbCrLf
+    s = s & "End Function" & vbCrLf
+    s = s & "" & vbCrLf
+    s = s & "Private Function RecordMonthlyCounts(ByVal book As Workbook, ByVal snapshot As Object, ByVal id As String) As String" & vbCrLf
+    s = s & "    Dim data As Variant, cols As Object, rowsByKey As Object, fields As Object" & vbCrLf
+    s = s & "    Dim firstCol As Long, doneCol As Long, fiscalYear As Long, fiscalStart As Date" & vbCrLf
+    s = s & "    Dim m As Long, k As Variant, r As Long, opened As Variant, finished As Variant" & vbCrLf
+    s = s & "    Dim monthStart(1 To 12) As Date, monthEnd(1 To 12) As Date, countTo As Long" & vbCrLf
+    s = s & "    Dim openIsValid As Boolean, doneIsValid As Boolean" & vbCrLf
+    s = s & "    Dim beginDay As Date, counts(1 To 12, 1 To 3) As Long" & vbCrLf
+    s = s & "    Dim out() As Variant, ws As Worksheet, existing As Variant, i As Long, row As Long" & vbCrLf
+    s = s & "    Dim sumOpened As Long, sumFinished As Long, invalid As Long, heading As Variant" & vbCrLf
+    s = s & "    On Error GoTo Failed" & vbCrLf
+    s = s & "    Set fields = GetLedgerSettings()(""Fields"")" & vbCrLf
+    s = s & "    Set cols = snapshot(""Columns"")" & vbCrLf
+    s = s & "    firstCol = cols(FieldHeader(fields, ""ApplicationDate""))" & vbCrLf
+    s = s & "    doneCol = cols(FieldHeader(fields, ""ProcessingDate""))" & vbCrLf
+    s = s & "    Set rowsByKey = snapshot(""RowsByKey"")" & vbCrLf
+    s = s & "    data = snapshot(""Data"")" & vbCrLf
+    s = s & "    fiscalYear = Year(Date)" & vbCrLf
+    s = s & "    If Month(Date) < 7 Then fiscalYear = fiscalYear - 1" & vbCrLf
+    s = s & "    fiscalStart = DateSerial(fiscalYear, 7, 1)" & vbCrLf
+    s = s & "    countTo = DateDiff(""m"", fiscalStart, Date) + 1" & vbCrLf
+    s = s & "    For m = 1 To countTo" & vbCrLf
+    s = s & "        monthStart(m) = DateAdd(""m"", m - 1, fiscalStart)" & vbCrLf
+    s = s & "        monthEnd(m) = DateAdd(""m"", m, fiscalStart) - 1" & vbCrLf
+    s = s & "        If monthEnd(m) > Date Then monthEnd(m) = Date" & vbCrLf
+    s = s & "    Next m" & vbCrLf
+    s = s & "    For Each k In rowsByKey.Keys" & vbCrLf
+    s = s & "        r = CLng(rowsByKey(k))" & vbCrLf
+    s = s & "        openIsValid = TryCountDate(data(r, firstCol), opened)" & vbCrLf
+    s = s & "        doneIsValid = TryCountDate(data(r, doneCol), finished)" & vbCrLf
+    s = s & "        If Not openIsValid Or Not doneIsValid Or IsEmpty(opened) Then invalid = invalid + 1" & vbCrLf
+    s = s & "        For m = 1 To countTo" & vbCrLf
+    s = s & "            If openIsValid And Not IsEmpty(opened) Then" & vbCrLf
+    s = s & "                If CDbl(opened) >= CDbl(monthStart(m)) And CDbl(opened) <= CDbl(monthEnd(m)) Then counts(m, 1) = counts(m, 1) + 1" & vbCrLf
+    s = s & "                If CDbl(opened) <= CDbl(monthEnd(m)) And doneIsValid Then" & vbCrLf
+    s = s & "                    If IsEmpty(finished) Then" & vbCrLf
+    s = s & "                        counts(m, 3) = counts(m, 3) + 1" & vbCrLf
+    s = s & "                    ElseIf CDbl(finished) > CDbl(monthEnd(m)) Then" & vbCrLf
+    s = s & "                        counts(m, 3) = counts(m, 3) + 1" & vbCrLf
+    s = s & "                    End If" & vbCrLf
+    s = s & "                End If" & vbCrLf
+    s = s & "            End If" & vbCrLf
+    s = s & "            If doneIsValid And Not IsEmpty(finished) Then" & vbCrLf
+    s = s & "                If CDbl(finished) >= CDbl(monthStart(m)) And CDbl(finished) <= CDbl(monthEnd(m)) Then counts(m, 2) = counts(m, 2) + 1" & vbCrLf
+    s = s & "            End If" & vbCrLf
+    s = s & "        Next m" & vbCrLf
+    s = s & "    Next k" & vbCrLf
+    s = s & "    On Error Resume Next" & vbCrLf
+    s = s & "    Set ws = book.Worksheets(""MonthlyCounts"")" & vbCrLf
+    s = s & "    On Error GoTo Failed" & vbCrLf
+    s = s & "    heading = Array(""年度"", ""署ID"", ""年月"", ""発生件数"", ""処理済件数"", ""未処理件数"", ""累計発生"", ""累計処理済"", ""集計日"", ""要確認件数"")" & vbCrLf
+    s = s & "    If ws Is Nothing Then" & vbCrLf
+    s = s & "        Set ws = book.Worksheets.Add(After:=book.Worksheets(book.Worksheets.Count))" & vbCrLf
+    s = s & "        ws.Name = ""MonthlyCounts""" & vbCrLf
+    s = s & "        ReDim out(1 To 1, 1 To 10)" & vbCrLf
+    s = s & "        For i = 1 To 10" & vbCrLf
+    s = s & "            out(1, i) = heading(i - 1)" & vbCrLf
+    s = s & "        Next i" & vbCrLf
+    s = s & "        WriteRange ws.Cells(1, 1), out" & vbCrLf
+    s = s & "    Else" & vbCrLf
+    s = s & "        For i = 1 To 10" & vbCrLf
+    s = s & "            If CStr(ws.Cells(1, i).Value2) <> CStr(heading(i - 1)) Then Err.Raise 5, , ""月別集計シートの見出しが異なります。""" & vbCrLf
+    s = s & "        Next i" & vbCrLf
+    s = s & "    End If" & vbCrLf
+    s = s & "    row = 0" & vbCrLf
+    s = s & "    existing = ReadRange(ws.Cells(1, 1).Resize(SafetyTail(ws), 10))" & vbCrLf
+    s = s & "    For i = 2 To UBound(existing, 1)" & vbCrLf
+    s = s & "        If CStr(existing(i, 1)) = CStr(fiscalYear) And CStr(existing(i, 2)) = id Then" & vbCrLf
+    s = s & "            row = i" & vbCrLf
+    s = s & "            Exit For" & vbCrLf
+    s = s & "        End If" & vbCrLf
+    s = s & "    Next i" & vbCrLf
+    s = s & "    If row = 0 Then" & vbCrLf
+    s = s & "        row = UBound(existing, 1) + 1" & vbCrLf
+    s = s & "    Else" & vbCrLf
+    s = s & "        If row + 11 > UBound(existing, 1) Then Err.Raise 5, , ""月別集計の12行が揃っていません。""" & vbCrLf
+    s = s & "        For i = 0 To 11" & vbCrLf
+    s = s & "            If CStr(existing(row + i, 1)) <> CStr(fiscalYear) Or CStr(existing(row + i, 2)) <> id Or _" & vbCrLf
+    s = s & "                CStr(existing(row + i, 3)) <> Format$(DateAdd(""m"", i, fiscalStart), ""yyyy-mm"") Then Err.Raise 5, , ""月別集計の並びが異なります。""" & vbCrLf
+    s = s & "        Next i" & vbCrLf
+    s = s & "    End If" & vbCrLf
+    s = s & "    ReDim out(1 To 12, 1 To 10)" & vbCrLf
+    s = s & "    For m = 1 To 12" & vbCrLf
+    s = s & "        beginDay = DateAdd(""m"", m - 1, fiscalStart)" & vbCrLf
+    s = s & "        out(m, 1) = fiscalYear" & vbCrLf
+    s = s & "        out(m, 2) = id" & vbCrLf
+    s = s & "        out(m, 3) = Format$(beginDay, ""yyyy-mm"")" & vbCrLf
+    s = s & "        If beginDay <= Date Then" & vbCrLf
+    s = s & "            sumOpened = sumOpened + counts(m, 1)" & vbCrLf
+    s = s & "            sumFinished = sumFinished + counts(m, 2)" & vbCrLf
+    s = s & "            out(m, 4) = counts(m, 1)" & vbCrLf
+    s = s & "            out(m, 5) = counts(m, 2)" & vbCrLf
+    s = s & "            out(m, 6) = counts(m, 3)" & vbCrLf
+    s = s & "            out(m, 7) = sumOpened" & vbCrLf
+    s = s & "            out(m, 8) = sumFinished" & vbCrLf
+    s = s & "            out(m, 9) = CDbl(Date)" & vbCrLf
+    s = s & "            out(m, 10) = invalid + snapshot(""NumberIssues"").Count + snapshot(""AmbiguousKeys"").Count" & vbCrLf
+    s = s & "        End If" & vbCrLf
+    s = s & "    Next m" & vbCrLf
+    s = s & "    existing = SafetyLiterals(out)" & vbCrLf
+    s = s & "    WriteRange ws.Cells(row, 1), existing" & vbCrLf
+    s = s & "    ws.Columns(9).NumberFormat = ""yyyy/mm/dd""" & vbCrLf
+    s = s & "    Exit Function" & vbCrLf
+    s = s & "Failed:" & vbCrLf
+    s = s & "    RecordMonthlyCounts = ""月別件数 "" & id & ""："" & Err.Description" & vbCrLf
+    s = s & "End Function" & vbCrLf
+    s = s & "" & vbCrLf
+    s = s & "Private Function TryCountDate(ByVal value As Variant, ByRef result As Variant) As Boolean" & vbCrLf
+    s = s & "    result = Empty" & vbCrLf
+    s = s & "    On Error GoTo Failed" & vbCrLf
+    s = s & "    result = NormalizeDate(value)" & vbCrLf
+    s = s & "    TryCountDate = True" & vbCrLf
+    s = s & "    Exit Function" & vbCrLf
+    s = s & "Failed:" & vbCrLf
+    s = s & "End Function" & vbCrLf
+    s = s & "" & vbCrLf
+    s = s & "Private Function AppendStartupBackupLog(ByVal state As Object) As String" & vbCrLf
+    s = s & "    Dim logs As Collection, book As Workbook, context As Object, sheet As Worksheet, data As Variant" & vbCrLf
+    s = s & "    On Error GoTo Failed" & vbCrLf
+    s = s & "    Set logs = state(""Log"")" & vbCrLf
+    s = s & "    If logs.Count = 0 Then Exit Function" & vbCrLf
+    s = s & "    Set book = state(""Book"")" & vbCrLf
+    s = s & "    Set context = state(""Context"")" & vbCrLf
+    s = s & "    Set sheet = SafetySheet(book, context, ""Operations"")" & vbCrLf
+    s = s & "    If IsEmpty(sheet.Cells(1, 1).Value2) Then sheet.Cells(1, 1).Value2 = ""LedgerSafety1 Operations""" & vbCrLf
+    s = s & "    data = SafetyRows(logs, 10)" & vbCrLf
+    s = s & "    data = SafetyLiterals(data)" & vbCrLf
+    s = s & "    WriteRange sheet.Cells(SafetyTail(sheet) + 1, 1), data" & vbCrLf
+    s = s & "    Exit Function" & vbCrLf
+    s = s & "Failed:" & vbCrLf
+    s = s & "    AppendStartupBackupLog = ""バックアップ操作履歴："" & Err.Description" & vbCrLf
+    s = s & "End Function" & vbCrLf
+    s = s & "" & vbCrLf
+    s = s & "Private Function CreateDailyState(ByVal book As Workbook, ByVal context As Object) As Object" & vbCrLf
+    s = s & "    Dim state As Object, logs As New Collection" & vbCrLf
+    s = s & "    Set state = WriteDictionary()" & vbCrLf
+    s = s & "    state.Add ""Book"", book" & vbCrLf
+    s = s & "    state.Add ""Context"", context" & vbCrLf
+    s = s & "    state.Add ""Catalog"", BackupDirectory(book, context)" & vbCrLf
+    s = s & "    state.Add ""Monday"", Date - Weekday(Date, vbMonday) + 1" & vbCrLf
+    s = s & "    state.Add ""Changed"", False" & vbCrLf
+    s = s & "    state.Add ""Log"", logs" & vbCrLf
+    s = s & "    Set CreateDailyState = state" & vbCrLf
+    s = s & "End Function"
+    BackupSource = s
+End Function
+
+Private Function ManualSource() As String
+    Dim s As String
+    s = s & "Public Function BackupLedgerDay(ByVal context As Object, ByVal id As String) As String" & vbCrLf
+    s = s & "    Dim state As Object, book As Workbook, catalog As Collection, entry As Variant, meta As Variant" & vbCrLf
+    s = s & "    Dim reason As String, address As Object, result As String" & vbCrLf
+    s = s & "    On Error GoTo Failed" & vbCrLf
+    s = s & "    RequireSafetyActor context" & vbCrLf
+    s = s & "    Set address = GetLedgerSettings()(""Address"")(id)" & vbCrLf
+    s = s & "    Set book = OpenSafetyStore(context, False)" & vbCrLf
+    s = s & "    Set state = CreateDailyState(book, context)" & vbCrLf
+    s = s & "    reason = CaptureCachedBackup(state, id)" & vbCrLf
+    s = s & "    Set catalog = state(""Catalog"")" & vbCrLf
+    s = s & "    For Each entry In catalog" & vbCrLf
+    s = s & "        meta = entry(2)" & vbCrLf
+    s = s & "        If BackupMatchesLedger(meta, id, address) Then" & vbCrLf
+    s = s & "            If Int(CDbl(meta(1, 4))) = CDbl(Date) Then" & vbCrLf
+    s = s & "                result = CStr(meta(1, 2))" & vbCrLf
+    s = s & "                Exit For" & vbCrLf
+    s = s & "            End If" & vbCrLf
+    s = s & "        End If" & vbCrLf
+    s = s & "    Next entry" & vbCrLf
+    s = s & "    If Len(result) = 0 Then Err.Raise SAFETY_ERROR, , ""本日のバックアップがありません。""" & vbCrLf
+    s = s & "    reason = AppendStartupBackupLog(state)" & vbCrLf
+    s = s & "    CloseFile book, CBool(state(""Changed""))" & vbCrLf
+    s = s & "    BackupLedgerDay = result" & vbCrLf
+    s = s & "    Exit Function" & vbCrLf
+    s = s & "Failed:" & vbCrLf
+    s = s & "    reason = Err.Description" & vbCrLf
+    s = s & "    RaiseSafetyFailure book, reason" & vbCrLf
+    s = s & "End Function" & vbCrLf
+    s = s & "" & vbCrLf
+    s = s & "Public Function PruneSafetyBackups(ByVal context As Object, ByVal id As String) As Long" & vbCrLf
+    s = s & "    Dim book As Workbook, state As Object, catalog As Collection, address As Object" & vbCrLf
+    s = s & "    Dim entry As Variant, meta As Variant, todayId As String, reason As String" & vbCrLf
+    s = s & "    On Error GoTo Failed" & vbCrLf
+    s = s & "    RequireSafetyActor context" & vbCrLf
+    s = s & "    Set address = GetLedgerSettings()(""Address"")(id)" & vbCrLf
+    s = s & "    Set book = OpenSafetyStore(context, False)" & vbCrLf
+    s = s & "    Set state = CreateDailyState(book, context)" & vbCrLf
+    s = s & "    Set catalog = state(""Catalog"")" & vbCrLf
+    s = s & "    For Each entry In catalog" & vbCrLf
+    s = s & "        meta = entry(2)" & vbCrLf
+    s = s & "        If BackupMatchesLedger(meta, id, address) Then" & vbCrLf
+    s = s & "            If Int(CDbl(meta(1, 4))) = CDbl(Date) Then" & vbCrLf
+    s = s & "                todayId = CStr(meta(1, 2))" & vbCrLf
+    s = s & "                Exit For" & vbCrLf
+    s = s & "            End If" & vbCrLf
+    s = s & "        End If" & vbCrLf
+    s = s & "    Next entry" & vbCrLf
+    s = s & "    If Len(todayId) > 0 Then PruneSafetyBackups = RemoveOldDailyGenerations(state, id, todayId)" & vbCrLf
+    s = s & "    CloseFile book, CBool(state(""Changed""))" & vbCrLf
+    s = s & "    Exit Function" & vbCrLf
+    s = s & "Failed:" & vbCrLf
+    s = s & "    reason = Err.Description" & vbCrLf
+    s = s & "    RaiseSafetyFailure book, reason" & vbCrLf
+    s = s & "End Function"
+    ManualSource = s
+End Function
+
+Private Function CloseSource() As String
+    Dim s As String
+    s = s & "Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)" & vbCrLf
+    s = s & "    On Error GoTo Failed" & vbCrLf
+    s = s & "    If isConfigured Then" & vbCrLf
+    s = s & "        If Not CanLeave(True) Then" & vbCrLf
+    s = s & "            Cancel = True" & vbCrLf
+    s = s & "            Exit Sub" & vbCrLf
+    s = s & "        End If" & vbCrLf
+    s = s & "    End If" & vbCrLf
+    s = s & "    ReleaseLedgerSystem Me" & vbCrLf
+    s = s & "    Exit Sub" & vbCrLf
+    s = s & "Failed:" & vbCrLf
+    s = s & "    Cancel = True" & vbCrLf
+    s = s & "    ReportError" & vbCrLf
+    s = s & "End Sub"
+    CloseSource = s
+End Function
+
+Private Function StartupSource() As String
+    Dim s As String
+    s = s & "Private Sub CaptureStartupBackup()" & vbCrLf
+    s = s & "    On Error GoTo Failed" & vbCrLf
+    s = s & "    If policy(""Role"") <> ""FullTime"" Then Exit Sub" & vbCrLf
+    s = s & "    If policy(""Safety"").Exists(""WriteBlocked"") Then Exit Sub" & vbCrLf
+    s = s & "    policy(""Safety"")(""OperationId"") = NextOperationId()" & vbCrLf
+    s = s & "    MaintainBackupsQuietly" & vbCrLf
+    s = s & "    Exit Sub" & vbCrLf
+    s = s & "Failed:" & vbCrLf
+    s = s & "    SetStatus ""検索できます。バックアップ："" & Err.Description" & vbCrLf
+    s = s & "End Sub"
+    StartupSource = s
+End Function
